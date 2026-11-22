@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "studentnest-ai",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "studentnest-ai", "database_id": "322497c8-4d30-4456-8a82-5a3f0a1015f0", "migrations_dir": "migrations" }
+  ],
+  "vars": {
+    "APP_TIMEZONE": "Asia/Jerusalem",
+    "ANTHROPIC_MODEL": "claude-opus-5-5",
+    "CIRCLES_BASE_URL": "https://app.usecircles.app"
+  },
+  "observability": { "enabled": true }
+}

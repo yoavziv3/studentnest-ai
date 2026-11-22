@@ -44,6 +44,11 @@ npm test                                           # vitest: rules + end-to-end 
 Set `ANTHROPIC_API_KEY` in `.env` to switch the pipeline from **MOCK** (recorded fixtures) to a **live**
 model call (`ANTHROPIC_MODEL`, default `claude-opus-5-5`). The UI shows which mode is active.
 
+## Live deployment
+
+Cloudflare Workers + D1: **https://studentnest-ai.yoavziv3.workers.dev** — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Deploy with `npm run cf:deploy`.
+
 ## Documentation
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — modules, data model, AI vs deterministic split, diagram
@@ -51,6 +56,7 @@ model call (`ANTHROPIC_MODEL`, default `claude-opus-5-5`). The UI shows which mo
 - [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) — Circles (WhatsApp) findings, Instinct feasibility, Gmail setup
 - [docs/SECURITY.md](docs/SECURITY.md) — consent, secrets, privacy, risks
 - [docs/TESTING.md](docs/TESTING.md) — tests, demo runs, manual QA checklist
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Cloudflare Workers + D1 setup and deploy commands
 - [docs/LIMITATIONS.md](docs/LIMITATIONS.md) — limitations, failure cases, operating cost for 100 runs
 - [docs/CLAUDE_CODE_MASTER_PROMPT.md](docs/CLAUDE_CODE_MASTER_PROMPT.md) — the original build brief
 

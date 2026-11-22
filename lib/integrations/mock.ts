@@ -1,5 +1,4 @@
-import fs from "node:fs";
-import path from "node:path";
+import { MESSAGE_FIXTURES } from "@/fixtures";
 import type { FetchNewOptions, FetchNewResult, IMessageProvider, ProviderChat, ProviderHealth, ProviderKind, ProviderId } from "./types";
 
 /** Fixture file shape for mock providers (fixtures/whatsapp/*.json, fixtures/gmail/*.json). */
@@ -23,18 +22,15 @@ export interface MockFixture {
 }
 
 export function loadFixture(file: string): MockFixture {
-  const abs = path.isAbsolute(file) ? file : path.join(process.cwd(), file);
-  return JSON.parse(fs.readFileSync(abs, "utf8")) as MockFixture;
+  const key = file.replace(/^.*?(fixtures\/)/, "$1");
+  const fx = MESSAGE_FIXTURES[key];
+  if (!fx) throw new Error(`unknown fixture ${file} (register it in fixtures/index.ts)`);
+  return fx as MockFixture;
 }
 
 export function listFixtureFiles(kind: ProviderKind): string[] {
-  const dir = path.join(process.cwd(), "fixtures", kind === "whatsapp" ? "whatsapp" : "gmail");
-  if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir)
-    .filter((f) => f.endsWith(".json"))
-    .sort()
-    .map((f) => path.join("fixtures", kind === "whatsapp" ? "whatsapp" : "gmail", f));
+  const dir = kind === "whatsapp" ? "fixtures/whatsapp/" : "fixtures/gmail/";
+  return Object.keys(MESSAGE_FIXTURES).filter((k) => k.startsWith(dir)).sort();
 }
 
 /**

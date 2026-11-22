@@ -14,7 +14,7 @@ async function login(formData: FormData) {
     const name = String(formData.get("name") || "").trim() || email.split("@")[0];
     const exists = await prisma.user.findUnique({ where: { email } });
     if (exists) redirect("/login?error=exists");
-    const u = await prisma.user.create({ data: { email, name, passwordHash: hashPassword(password) } });
+    const u = await prisma.user.create({ data: { email, name, passwordHash: await hashPassword(password) } });
     for (const p of ["mock_whatsapp", "mock_gmail", "circles", "gmail"]) {
       await prisma.connection.create({ data: { userId: u.id, provider: p, state: p.startsWith("mock") ? "demo" : "disconnected" } });
     }
@@ -22,7 +22,7 @@ async function login(formData: FormData) {
     redirect("/");
   }
   const u = await prisma.user.findUnique({ where: { email } });
-  if (!u || !verifyPassword(password, u.passwordHash)) redirect("/login?error=bad");
+  if (!u || !(await verifyPassword(password, u.passwordHash))) redirect("/login?error=bad");
   await createSession(u.id);
   redirect("/");
 }

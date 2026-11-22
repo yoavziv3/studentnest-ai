@@ -17,14 +17,14 @@ export async function providerForConnection(connectionId: string): Promise<{ pro
     case "mock_gmail":
       return { provider: MockGmailProvider() };
     case "circles": {
-      const key = c.secretRef ? decryptSecret(c.secretRef) : process.env.CIRCLES_API_KEY;
+      const key = c.secretRef ? await decryptSecret(c.secretRef) : process.env.CIRCLES_API_KEY;
       if (!key) return { provider: null, reason: "needs_setup: no Circles API key" };
       return { provider: new CirclesWhatsAppProvider(key) };
     }
     case "gmail": {
       if (!GmailProvider.isConfigured()) return { provider: null, reason: "needs_setup: GOOGLE_CLIENT_ID/SECRET missing" };
       if (!c.secretRef) return { provider: null, reason: "needs_setup: user has not completed OAuth" };
-      return { provider: new GmailProvider({ refreshToken: decryptSecret(c.secretRef) }) };
+      return { provider: new GmailProvider({ refreshToken: await decryptSecret(c.secretRef) }) };
     }
     default:
       return { provider: null, reason: "unsupported provider" };

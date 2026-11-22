@@ -1,12 +1,7 @@
 import { PrismaClient } from "@prisma/client";
-import crypto from "node:crypto";
+import { hashPassword } from "../lib/auth/password";
 
 const prisma = new PrismaClient();
-
-function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString("hex");
-  return `${salt}:${crypto.scryptSync(password, salt, 64).toString("hex")}`;
-}
 
 export const DEMO_EMAIL = "demo@studentnest.local";
 export const DEMO_PASSWORD = "demo1234";
@@ -31,7 +26,7 @@ async function main() {
   const user = await prisma.user.upsert({
     where: { email: DEMO_EMAIL },
     update: {},
-    create: { id: "user-demo", email: DEMO_EMAIL, name: "יואב", passwordHash: hashPassword(DEMO_PASSWORD) },
+    create: { id: "user-demo", email: DEMO_EMAIL, name: "יואב", passwordHash: await hashPassword(DEMO_PASSWORD) },
   });
 
   for (const a of APARTMENTS) {

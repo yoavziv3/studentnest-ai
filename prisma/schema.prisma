@@ -1,6 +1,7 @@
 // StudentNest AI - local persistence (SQLite). Migration path to Supabase/Postgres: docs/ARCHITECTURE.md
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
 }
 
 datasource db {

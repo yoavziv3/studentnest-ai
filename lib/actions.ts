@@ -217,8 +217,8 @@ export async function saveCirclesKeyAction(fd: FormData) {
   const health = await new CirclesWhatsAppProvider(key).checkHealth();
   await prisma.connection.upsert({
     where: { userId_provider: { userId: user.id, provider: "circles" } },
-    update: { secretRef: encryptSecret(key), state: health.ok ? "connected" : health.state, lastError: health.ok ? null : health.note ?? null, health: JSON.stringify(health) },
-    create: { userId: user.id, provider: "circles", secretRef: encryptSecret(key), state: health.ok ? "connected" : health.state, lastError: health.ok ? null : health.note ?? null, health: JSON.stringify(health) },
+    update: { secretRef: await encryptSecret(key), state: health.ok ? "connected" : health.state, lastError: health.ok ? null : health.note ?? null, health: JSON.stringify(health) },
+    create: { userId: user.id, provider: "circles", secretRef: await encryptSecret(key), state: health.ok ? "connected" : health.state, lastError: health.ok ? null : health.note ?? null, health: JSON.stringify(health) },
   });
   revalidatePath("/settings");
   return health.ok ? { ok: true } : { error: `המפתח נשמר אך הבדיקה נכשלה: ${health.note ?? health.state}` };

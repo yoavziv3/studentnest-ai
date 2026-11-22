@@ -23,6 +23,13 @@ export interface LogEntry { t: string; step: string; detail: string; messageId?:
 const AUTO_APPLY_MIN_CONFIDENCE = 0.75;
 
 /**
+ * Cursor storage encoding. The D1 driver adapter infers column types from values, so a bare ISO
+ * timestamp inside a String column would be read back as a DateTime and fail validation.
+ */
+export const encodeCursor = (c: string | null | undefined) => (c ? `cursor:${c}` : null);
+export const decodeCursor = (c: string | null | undefined) => (c ? c.replace(/^cursor:/, "") : null);
+
+/**
  * Deterministic conversation -> candidate linking. Never guesses:
  * 1. explicit allowlist mapping chosen by the user
  * 2. exactly one landlord contact with the same E.164 phone / e-mail among the user's candidates
@@ -75,7 +82,7 @@ export async function runIngestion(opts: {
   push("start", `provider=${conn.provider} mode=${provider.mode} trigger=${opts.trigger} allowlisted=${conn.allowlist.length}`);
 
   const allowedIds = conn.allowlist.map((a) => a.externalChatId);
-  const fetched = await provider.fetchNew({ since: opts.ignoreCursor ? null : conn.lastSyncCursor, allowedChatIds: allowedIds });
+  const fetched = await provider.fetchNew({ since: opts.ignoreCursor ? null : decodeCursor(conn.lastSyncCursor), allowedChatIds: allowedIds });
   push("fetch", `received ${fetched.messages.length} messages; health=${fetched.health.state}${fetched.health.note ? ` (${fetched.health.note})` : ""}`);
 
   const failures: { externalId: string; error: string }[] = [];
@@ -170,7 +177,7 @@ export async function runIngestion(opts: {
   const healthState = fetched.health.ok ? (provider.mode === "mock" ? "demo" : "connected") : fetched.health.state;
   await prisma.connection.update({
     where: { id: conn.id },
-    data: { lastSyncCursor: fetched.nextCursor ?? conn.lastSyncCursor, lastSyncedAt: new Date(), state: healthState, lastError: fetched.health.ok ? null : fetched.health.note ?? fetched.health.state, health: JSON.stringify(fetched.health) },
+    data: { lastSyncCursor: encodeCursor(fetched.nextCursor) ?? conn.lastSyncCursor, lastSyncedAt: new Date(), state: healthState, lastError: fetched.health.ok ? null : fetched.health.note ?? fetched.health.state, health: JSON.stringify(fetched.health) },
   });
   await prisma.ingestionRun.update({
     where: { id: run.id },

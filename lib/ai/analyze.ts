@@ -1,5 +1,4 @@
-import fs from "node:fs";
-import path from "node:path";
+import { AI_RECORDINGS } from "@/fixtures";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { ExtractionSchema, type Extraction } from "./schema";
@@ -27,17 +26,16 @@ export function aiModel(): string {
   return process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
 }
 
-const MOCK_DIR = path.join(process.cwd(), "fixtures", "ai");
 
 /**
  * Deterministic recorded fixture lookup for MOCK mode. Files are named by message external id.
  * Missing fixture => explicit low-confidence "needs review" result (never a fake success).
  */
 function mockExtraction(ctx: PromptContext): { raw: string; parsed: Extraction | null; errors: string | null } {
-  const file = path.join(MOCK_DIR, `${ctx.message.externalId}.json`);
-  if (fs.existsSync(file)) {
-    const raw = fs.readFileSync(file, "utf8");
-    const res = ExtractionSchema.safeParse(JSON.parse(raw));
+  const rec = AI_RECORDINGS[ctx.message.externalId];
+  if (rec) {
+    const raw = JSON.stringify(rec);
+    const res = ExtractionSchema.safeParse(rec);
     return { raw, parsed: res.success ? res.data : null, errors: res.success ? null : JSON.stringify(res.error.issues) };
   }
   const fallback: Extraction = {
