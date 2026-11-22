@@ -77,3 +77,9 @@ body {
 .fade-up { animation: fade-up .35s ease both; }
 
 dialog::backdrop { background: rgba(11, 42, 34, 0.45); backdrop-filter: blur(2px); }
+
+/* Kanban horizontal scroll: always-visible, styled scrollbar so overflow is obvious */
+.board-scroll { scrollbar-width: thin; scrollbar-color: var(--color-sage-500) var(--color-ivory-200); }
+.board-scroll::-webkit-scrollbar { height: 10px; }
+.board-scroll::-webkit-scrollbar-track { background: var(--color-ivory-200); border-radius: 10px; }
+.board-scroll::-webkit-scrollbar-thumb { background: var(--color-sage-500); border-radius: 10px; border: 2px solid var(--color-ivory-200); }

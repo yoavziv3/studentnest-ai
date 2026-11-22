@@ -1,7 +1,7 @@
 "use client";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
-import { LayoutGrid, List, Plus, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, LayoutGrid, List, Plus, Search } from "lucide-react";
 import { BOARD_COLUMNS, STATUS_DESCRIPTIONS_HE, STATUS_LABELS_HE, STATUS_TONES, TERMINAL_STATUSES, type CandidateStatus } from "@/lib/crm/status";
 import { setStatusAction } from "@/lib/actions";
 import { cn, fmtDate, fmtMoney } from "@/lib/utils";
@@ -14,7 +14,7 @@ import Link from "next/link";
 function Column({ status, items, active }: { status: CandidateStatus; items: CandidateCardData[]; active: boolean }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   return (
-    <section ref={setNodeRef} className={cn("flex w-[290px] shrink-0 flex-col rounded-2xl border bg-ivory-50/70 transition-colors", isOver ? "border-forest-400 bg-forest-50" : "border-ivory-300", active && "ring-1 ring-forest-200")}>
+    <section ref={setNodeRef} className={cn("flex w-[260px] shrink-0 snap-start flex-col rounded-2xl border bg-ivory-50/70 transition-colors", isOver ? "border-forest-400 bg-forest-50" : "border-ivory-300", active && "ring-1 ring-forest-200")}>
       <header className="px-3.5 pt-3.5 pb-2">
         <div className="flex items-center justify-between">
           <h3 className="font-semibold flex items-center gap-2"><span className={cn("h-2.5 w-2.5 rounded-full", STATUS_TONES[status].split(" ")[0])} />{STATUS_LABELS_HE[status]}</h3>
@@ -46,6 +46,23 @@ export function CrmBoard({ initial }: { initial: CandidateCardData[] }) {
   const [filter, setFilter] = useState<string>("");
   const [activeId, setActiveId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ more: false, back: false }); // more = content further left (RTL), back = content to the right
+  const scrollBy = (dir: 1 | -1) => scrollRef.current?.scrollBy({ left: dir * 560, behavior: "smooth" });
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      const pos = Math.abs(el.scrollLeft);
+      setEdges({ more: max > 8 && pos < max - 8, back: pos > 8 });
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => { el.removeEventListener("scroll", update); ro.disconnect(); };
+  }, [view, items, q, filter]);
   const [, startTransition] = useTransition();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
@@ -101,13 +118,20 @@ export function CrmBoard({ initial }: { initial: CandidateCardData[] }) {
 
       {view === "kanban" ? (
         <DndContext id="crm-board" sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd}>
-          <div className="flex gap-3 overflow-x-auto scroll-thin pb-3 -mx-1 px-1">
-            {BOARD_COLUMNS.map((s) => <Column key={s} status={s} items={byStatus(s)} active={filter === s} />)}
-            <div className="flex w-[290px] shrink-0 flex-col gap-3">
-              {TERMINAL_STATUSES.map((s) => <Column key={s} status={s} items={byStatus(s)} active={filter === s} />)}
+          <div className="relative">
+            <div ref={scrollRef} className="board-scroll flex gap-3 overflow-x-scroll snap-x snap-proximity pb-3 px-1" dir="rtl">
+              {BOARD_COLUMNS.map((s) => <Column key={s} status={s} items={byStatus(s)} active={filter === s} />)}
+              <div className="flex w-[260px] shrink-0 snap-start flex-col gap-3">
+                {TERMINAL_STATUSES.map((s) => <Column key={s} status={s} items={byStatus(s)} active={filter === s} />)}
+              </div>
             </div>
+            {edges.more && <div className="pointer-events-none absolute inset-y-0 left-0 w-12 bg-gradient-to-l from-transparent to-ivory-100/90" aria-hidden />}
+            {edges.back && <div className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-r from-transparent to-ivory-100/90" aria-hidden />}
+            {edges.more && <button type="button" onClick={() => scrollBy(-1)} className="absolute left-1 top-1/2 -translate-y-1/2 grid h-10 w-10 place-items-center rounded-full bg-white border border-ivory-300 shadow-soft text-forest-800 hover:bg-forest-50" aria-label="גלילה שמאלה"><ChevronLeft size={18} /></button>}
+            {edges.back && <button type="button" onClick={() => scrollBy(1)} className="absolute right-1 top-1/2 -translate-y-1/2 grid h-10 w-10 place-items-center rounded-full bg-white border border-ivory-300 shadow-soft text-forest-800 hover:bg-forest-50" aria-label="גלילה ימינה"><ChevronRight size={18} /></button>}
           </div>
-          <DragOverlay>{activeCard ? <div className="w-[270px]"><CandidateCard c={activeCard} dragging /></div> : null}</DragOverlay>
+          <p className="text-xs text-ink-500 -mt-1">הלוח נגלל לרוחב: {BOARD_COLUMNS.length} שלבים פעילים ועוד {TERMINAL_STATUSES.length} סופיים. אפשר גם לסנן לפי סטטוס.</p>
+          <DragOverlay>{activeCard ? <div className="w-[250px]"><CandidateCard c={activeCard} dragging /></div> : null}</DragOverlay>
         </DndContext>
       ) : (
         <div className="card overflow-hidden">
