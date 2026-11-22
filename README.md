@@ -4,7 +4,7 @@ Hebrew-first, RTL web app that helps a student track apartment candidates, landl
 AI-suggested status changes and tasks. Built for the Information Systems Foundations course.
 
 **What works now (Process 2 — AI conversation CRM):** candidate pipeline (Kanban / list / detail),
-message ingestion from WhatsApp (Circles API or demo fixtures) and Gmail (OAuth adapter or demo fixtures),
+message ingestion from WhatsApp (Mac agent reading the official desktop app, Circles API, or demo fixtures) and Gmail (OAuth adapter or demo fixtures),
 schema-validated AI extraction (live Claude or recorded MOCK), deterministic business rules, human-approval
 proposals, tasks, notifications, full audit timeline, per-chat consent, ingestion run logs, run-evidence harness.
 
@@ -54,6 +54,7 @@ Deploy with `npm run cf:deploy`.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — modules, data model, AI vs deterministic split, diagram
 - [docs/API.md](docs/API.md) — HTTP endpoints and the integration contracts for the other modules
 - [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) — Circles (WhatsApp) findings, Instinct feasibility, Gmail setup
+- [docs/MAC_AGENT.md](docs/MAC_AGENT.md) — live WhatsApp ingestion from the official Mac app (no linked device)
 - [docs/SECURITY.md](docs/SECURITY.md) — consent, secrets, privacy, risks
 - [docs/TESTING.md](docs/TESTING.md) — tests, demo runs, manual QA checklist
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Cloudflare Workers + D1 setup and deploy commands

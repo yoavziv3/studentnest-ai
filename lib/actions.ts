@@ -257,3 +257,16 @@ export async function markNotificationsReadAction() {
   revalidatePath("/settings");
   return { ok: true };
 }
+
+export async function generateAgentKeyAction() {
+  const user = await requireUser();
+  const { newAgentKey, keyRef } = await import("@/lib/integrations/agent-key");
+  const key = newAgentKey();
+  await prisma.connection.upsert({
+    where: { userId_provider: { userId: user.id, provider: "mac_whatsapp" } },
+    update: { secretRef: await keyRef(key), state: "needs_setup", lastError: null },
+    create: { userId: user.id, provider: "mac_whatsapp", secretRef: await keyRef(key), state: "needs_setup" },
+  });
+  revalidatePath("/settings");
+  return { ok: true, key };
+}

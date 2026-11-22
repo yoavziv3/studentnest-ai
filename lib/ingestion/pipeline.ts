@@ -56,7 +56,7 @@ async function linkCandidate(userId: string, msg: ProviderMessage, explicitCandi
 export async function runIngestion(opts: {
   userId: string;
   connectionId: string;
-  trigger: "manual" | "scheduled" | "demo" | "test";
+  trigger: "manual" | "scheduled" | "demo" | "test" | "push";
   /** Override the provider (used by the demo harness to point at a specific fixture file). */
   provider?: IMessageProvider;
   /** Ignore the stored cursor (replay everything the provider returns). */

@@ -3,6 +3,12 @@
 All adapters implement `IMessageProvider` (`lib/integrations/types.ts`) and are **read-only**. No code path
 in this repository can send a message through any provider.
 
+## WhatsApp via the Mac agent (recommended for iPhone users)
+
+See [MAC_AGENT.md](MAC_AGENT.md): a read-only reader of the official WhatsApp Desktop database pushes approved
+chats to `POST /api/ingest/webhook`. Live while the Mac is on, both sides of the chat, exact message ids,
+automatic catch-up, no linked device and no third-party service.
+
 ## WhatsApp via Circles — verified facts (2026-11-22)
 
 Sources: https://usecircles.app/en/api-mcp-docs · https://app.usecircles.app/api/openapi.json (spec 2.4.0, 2026-11-19) ·

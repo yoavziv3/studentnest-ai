@@ -45,3 +45,8 @@ next-env.d.ts
 /.open-next
 /.wrangler
 .dev.vars
+
+# mac agent (local secrets/state)
+/mac-agent/config.json
+/mac-agent/state.json
+/mac-agent/agent.log

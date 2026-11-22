@@ -15,7 +15,7 @@ async function login(formData: FormData) {
     const exists = await prisma.user.findUnique({ where: { email } });
     if (exists) redirect("/login?error=exists");
     const u = await prisma.user.create({ data: { email, name, passwordHash: await hashPassword(password) } });
-    for (const p of ["mock_whatsapp", "mock_gmail", "circles", "gmail"]) {
+    for (const p of ["mock_whatsapp", "mock_gmail", "circles", "gmail", "mac_whatsapp"]) {
       await prisma.connection.create({ data: { userId: u.id, provider: p, state: p.startsWith("mock") ? "demo" : "disconnected" } });
     }
     await createSession(u.id);

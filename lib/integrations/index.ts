@@ -26,6 +26,8 @@ export async function providerForConnection(connectionId: string): Promise<{ pro
       if (!c.secretRef) return { provider: null, reason: "needs_setup: user has not completed OAuth" };
       return { provider: new GmailProvider({ refreshToken: await decryptSecret(c.secretRef) }) };
     }
+    case "mac_whatsapp":
+      return { provider: null, reason: "push-only: the Mac agent delivers messages to /api/ingest/webhook" };
     default:
       return { provider: null, reason: "unsupported provider" };
   }

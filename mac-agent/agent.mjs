@@ -1,0 +1,111 @@
+#!/usr/bin/env node
+/**
+ * StudentNest Mac agent — reads the local, official WhatsApp Desktop database (read-only) and pushes
+ * new messages from APPROVED chats to the StudentNest site. No WhatsApp protocol access, no linked device.
+ *
+ * Usage:
+ *   node agent.mjs list [filter]   list chats (id, name, last message date) to pick the ones to approve
+ *   node agent.mjs once            one sync pass
+ *   node agent.mjs run             loop forever (used by launchd)
+ * Config: mac-agent/config.json (copy config.example.json). State: mac-agent/state.json
+ */
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const CONFIG_PATH = process.env.SN_AGENT_CONFIG || path.join(HERE, "config.json");
+const STATE_PATH = process.env.SN_AGENT_STATE || path.join(HERE, "state.json");
+const DB_PATH = process.env.SN_WA_DB || path.join(os.homedir(), "Library/Group Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite");
+const AGENT_VERSION = "mac-whatsapp-agent/1.0";
+const CORE_DATA_EPOCH = 978307200; // 2001-01-01 in unix seconds
+
+function log(...a) { console.log(new Date().toISOString(), ...a); }
+function readJson(p, fallback) { try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch { return fallback; } }
+function sql(query) {
+  if (!fs.existsSync(DB_PATH)) throw new Error(`WhatsApp Desktop database not found at ${DB_PATH}. Is WhatsApp (Mac App Store version) installed?`);
+  const out = execFileSync("/usr/bin/sqlite3", ["-readonly", "-json", DB_PATH, query], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return out.trim() ? JSON.parse(out) : [];
+}
+const esc = (s) => `'${String(s).replace(/'/g, "''")}'`;
+const toIso = (coreDataSeconds) => new Date((Number(coreDataSeconds) + CORE_DATA_EPOCH) * 1000).toISOString();
+const phoneFromJid = (jid) => (/^\d+@s\.whatsapp\.net$/.test(jid) ? `+${jid.split("@")[0]}` : null);
+
+function listChats(filter) {
+  const rows = sql(`SELECT ZCONTACTJID jid, ZPARTNERNAME name, ZSESSIONTYPE type, ZLASTMESSAGEDATE last, ZMESSAGECOUNTER n
+    FROM ZWACHATSESSION WHERE ZCONTACTJID IS NOT NULL AND ZREMOVED = 0 ORDER BY ZLASTMESSAGEDATE DESC LIMIT 400`);
+  const f = (filter || "").toLowerCase();
+  for (const r of rows) {
+    const label = `${r.name ?? ""} ${r.jid}`.toLowerCase();
+    if (f && !label.includes(f)) continue;
+    const kind = r.type === 1 ? "group" : "chat ";
+    const last = r.last && r.last < 4e9 ? toIso(r.last).slice(0, 10) : "";
+    console.log(`${kind}  ${last}  ${String(r.n ?? "").padStart(5)}  ${r.jid.padEnd(34)}  ${r.name ?? ""}`);
+  }
+  console.log("\nPut the jid values of the chats you approve into config.json → chats[]. Nothing else is ever read.");
+}
+
+async function syncOnce(cfg, state) {
+  const jids = cfg.chats.map((c) => (typeof c === "string" ? c : c.jid)).filter(Boolean);
+  if (jids.length === 0) { log("no chats configured; nothing to do"); return; }
+  const sessions = sql(`SELECT Z_PK pk, ZCONTACTJID jid, ZPARTNERNAME name FROM ZWACHATSESSION WHERE ZCONTACTJID IN (${jids.map(esc).join(",")})`);
+  if (sessions.length === 0) { log("none of the configured jids exist in the database"); return; }
+  const chats = sessions.map((s) => ({ externalChatId: s.jid, title: s.name || s.jid, counterpartPhone: phoneFromJid(s.jid) }));
+  const sinceSec = Math.floor(Date.now() / 1000) - (cfg.historyDays ?? 30) * 86400 - CORE_DATA_EPOCH;
+  const messages = [];
+  for (const s of sessions) {
+    const lastPk = state.lastPk?.[s.jid] ?? 0;
+    const rows = sql(`SELECT m.Z_PK pk, m.ZSTANZAID stanza, m.ZISFROMME fromMe, m.ZMESSAGEDATE date, m.ZTEXT text, m.ZPUSHNAME pushName
+      FROM ZWAMESSAGE m WHERE m.ZCHATSESSION = ${s.pk} AND m.ZMESSAGETYPE = 0 AND m.ZTEXT IS NOT NULL AND m.ZTEXT <> ''
+      AND m.Z_PK > ${lastPk} ${lastPk === 0 ? `AND m.ZMESSAGEDATE >= ${sinceSec}` : ""} ORDER BY m.Z_PK ASC LIMIT ${cfg.batchSize ?? 200}`);
+    for (const r of rows) {
+      messages.push({
+        externalChatId: s.jid,
+        chatTitle: s.name || s.jid,
+        counterpartPhone: phoneFromJid(s.jid),
+        externalId: r.stanza || `pk-${r.pk}`,
+        direction: r.fromMe ? "outbound" : "inbound",
+        senderLabel: r.fromMe ? "אני" : r.pushName || s.name || s.jid,
+        body: r.text,
+        sentAt: toIso(r.date),
+        _pk: r.pk,
+      });
+    }
+  }
+  const payload = { agent: AGENT_VERSION, host: os.hostname(), chats, messages: messages.map(({ _pk, ...m }) => m) };
+  const res = await fetch(new URL("/api/ingest/webhook", cfg.siteUrl), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` },
+    body: JSON.stringify(payload),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`site responded ${res.status}: ${text.slice(0, 300)}`);
+  const result = JSON.parse(text);
+  // advance cursors only after the site accepted the batch
+  state.lastPk = state.lastPk ?? {};
+  for (const m of messages) state.lastPk[m.externalChatId] = Math.max(state.lastPk[m.externalChatId] ?? 0, m._pk);
+  state.lastSyncAt = new Date().toISOString();
+  fs.writeFileSync(STATE_PATH, JSON.stringify(state, null, 2));
+  log(`sent ${messages.length} messages from ${sessions.length} chats → accepted ${result.outputCount ?? "?"}, duplicates ${result.skippedCount ?? "?"}${result.notAllowlisted?.length ? `, NOT approved on site: ${result.notAllowlisted.join(", ")}` : ""}`);
+}
+
+async function main() {
+  const [cmd = "once", arg] = process.argv.slice(2);
+  if (cmd === "list") return listChats(arg);
+  const cfg = readJson(CONFIG_PATH, null);
+  if (!cfg?.siteUrl || !cfg?.apiKey) { console.error(`Missing ${CONFIG_PATH}. Copy config.example.json and fill siteUrl + apiKey (from the site's Settings page).`); process.exit(2); }
+  const state = readJson(STATE_PATH, {});
+  if (cmd === "once") return syncOnce(cfg, state);
+  if (cmd === "run") {
+    const every = (cfg.intervalSeconds ?? 60) * 1000;
+    log(`agent started; polling every ${every / 1000}s; db=${DB_PATH}`);
+    for (;;) {
+      try { await syncOnce(cfg, state); } catch (e) { log("sync failed:", e.message); }
+      await new Promise((r) => setTimeout(r, every));
+    }
+  }
+  console.error("unknown command"); process.exit(2);
+}
+main().catch((e) => { console.error(e); process.exit(1); });

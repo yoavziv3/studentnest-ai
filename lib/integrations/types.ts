@@ -1,5 +1,5 @@
 /** Shared provider contract. All adapters are READ-ONLY in V1 (no send capability is exposed). */
-export type ProviderId = "mock_whatsapp" | "mock_gmail" | "circles" | "gmail" | "instinct";
+export type ProviderId = "mock_whatsapp" | "mock_gmail" | "circles" | "gmail" | "instinct" | "mac_whatsapp";
 export type ProviderKind = "whatsapp" | "email";
 export type ProviderMode = "live" | "mock" | "disabled";
 

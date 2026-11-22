@@ -64,7 +64,7 @@ async function main() {
   const gm = await prisma.connection.upsert({ where: { userId_provider: { userId: user.id, provider: "mock_gmail" } }, update: {}, create: { userId: user.id, provider: "mock_gmail", state: "demo" } });
   await prisma.chatAllowlist.upsert({ where: { connectionId_externalChatId: { connectionId: gm.id, externalChatId: "yossi.cohen@example.com" } }, update: {}, create: { connectionId: gm.id, externalChatId: "yossi.cohen@example.com", label: "יוסי כהן <yossi.cohen@example.com>" } });
   // Real providers start disconnected
-  for (const p of ["circles", "gmail"]) {
+  for (const p of ["circles", "gmail", "mac_whatsapp"]) {
     await prisma.connection.upsert({ where: { userId_provider: { userId: user.id, provider: p } }, update: {}, create: { userId: user.id, provider: p, state: "disconnected" } });
   }
   console.log(`Seeded demo user ${DEMO_EMAIL} / ${DEMO_PASSWORD} with ${APARTMENTS.length} apartments.`);

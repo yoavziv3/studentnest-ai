@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { RefreshCw, KeyRound, Unplug, Plus, Trash2, Link2, RotateCcw, Check } from "lucide-react";
-import { disconnectAction, linkConversationAction, markNotificationsReadAction, refreshChatsAction, removeAllowlistAction, resetDemoCursorAction, runSyncAction, saveCirclesKeyAction, toggleAllowlistAction, upsertAllowlistAction } from "@/lib/actions";
+import { disconnectAction, generateAgentKeyAction, linkConversationAction, markNotificationsReadAction, refreshChatsAction, removeAllowlistAction, resetDemoCursorAction, runSyncAction, saveCirclesKeyAction, toggleAllowlistAction, upsertAllowlistAction } from "@/lib/actions";
 import { Button, Input, Select, Switch, Badge } from "@/components/ui";
 import { fmtDate } from "@/lib/utils";
 
@@ -42,7 +42,7 @@ export function DisconnectButton({ connectionId, isMock }: { connectionId: strin
   );
 }
 
-export function AllowlistEditor({ connectionId, items, candidates, discovered }: { connectionId: string; items: AllowData[]; candidates: CandOpt[]; discovered: { externalChatId: string; title: string; access?: string }[] }) {
+export function AllowlistEditor({ connectionId, items, candidates, discovered, canRefresh = true }: { connectionId: string; items: AllowData[]; candidates: CandOpt[]; discovered: { externalChatId: string; title: string; access?: string }[]; canRefresh?: boolean }) {
   const [pending, start] = useTransition();
   const [adding, setAdding] = useState(false);
   const known = new Set(items.map((i) => i.externalChatId));
@@ -66,7 +66,7 @@ export function AllowlistEditor({ connectionId, items, candidates, discovered }:
         {items.length === 0 && <li className="px-3 py-4 text-sm text-ink-500">לא אושרו שיחות. שום הודעה לא תיקרא עד שתאשרו שיחה ספציפית.</li>}
       </ul>
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="secondary" disabled={pending} onClick={() => start(() => { refreshChatsAction(connectionId); })}><RefreshCw size={14} /> טעינת רשימת שיחות מהספק</Button>
+        {canRefresh && <Button size="sm" variant="secondary" disabled={pending} onClick={() => start(() => { refreshChatsAction(connectionId); })}><RefreshCw size={14} /> טעינת רשימת שיחות מהספק</Button>}
         <Button size="sm" variant="ghost" onClick={() => setAdding((v) => !v)}><Plus size={14} /> הוספה ידנית</Button>
       </div>
       {discovered.filter((d) => !known.has(d.externalChatId)).length > 0 && (
@@ -121,4 +121,34 @@ export function ReviewQueue({ conversations, candidates }: { conversations: { id
 export function MarkReadButton() {
   const [pending, start] = useTransition();
   return <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(() => { markNotificationsReadAction(); })}>סימון הכל כנקרא</Button>;
+}
+
+export function AgentKeyPanel({ hasKey, lastReportAt, agentNote }: { hasKey: boolean; lastReportAt: string | null; agentNote: string | null }) {
+  const [pending, start] = useTransition();
+  const [key, setKey] = useState<string | null>(null);
+  return (
+    <div className="space-y-3 text-sm">
+      <div className="rounded-xl bg-ivory-100 p-3 text-ink-700 space-y-1">
+        <p>{lastReportAt ? <>דיווח אחרון מהסוכן: <b>{fmtDate(lastReportAt)}</b>{agentNote ? <span className="text-ink-500 ltr"> · {agentNote}</span> : null}</> : "הסוכן עדיין לא דיווח."}</p>
+        <p className="text-xs text-ink-500">הסוכן רץ על המק שלכם וקורא את מסד הנתונים המקומי של WhatsApp Desktop (קריאה בלבד). נשלחות רק השיחות שהגדרתם בו, ומעובדות רק אלה שאישרתם כאן.</p>
+      </div>
+      {key ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+          <p className="font-medium">המפתח נוצר. הוא מוצג פעם אחת בלבד — העתיקו אותו ל-<span className="ltr font-mono">mac-agent/config.json</span>:</p>
+          <code className="block ltr select-all break-all rounded-lg bg-white px-3 py-2 font-mono text-xs border border-amber-200">{key}</code>
+        </div>
+      ) : (
+        <Button size="sm" variant={hasKey ? "secondary" : "primary"} disabled={pending} onClick={() => start(async () => { const r = await generateAgentKeyAction(); if ("key" in r && r.key) setKey(r.key); })}><KeyRound size={14} /> {hasKey ? "יצירת מפתח חדש (מבטל את הקודם)" : "יצירת מפתח לסוכן"}</Button>
+      )}
+      <details className="text-xs text-ink-500">
+        <summary className="cursor-pointer text-forest-700">הוראות התקנה על המק (4 צעדים)</summary>
+        <ol className="list-decimal pr-5 mt-1 space-y-1">
+          <li>ודאו ש-WhatsApp (הגרסה מה-App Store) מותקנת ומחוברת במק, ושהיא נפתחת בהפעלה.</li>
+          <li>בתיקיית הפרויקט: <span className="ltr font-mono">node mac-agent/agent.mjs list דנה</span> כדי למצוא את מזהה השיחה (jid) של בעל הדירה.</li>
+          <li>העתיקו <span className="ltr font-mono">mac-agent/config.example.json</span> ל-<span className="ltr font-mono">config.json</span>, הדביקו את המפתח ואת ה-jid-ים.</li>
+          <li>הריצו <span className="ltr font-mono">mac-agent/install.sh</span>. הסוכן יתחיל לדווח כל דקה; אשרו כאן את השיחות שהוא גילה.</li>
+        </ol>
+      </details>
+    </div>
+  );
 }

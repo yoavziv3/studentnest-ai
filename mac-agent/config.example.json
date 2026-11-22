@@ -1,0 +1,10 @@
+{
+  "siteUrl": "https://studentnest-ai.yoavziv3.workers.dev",
+  "apiKey": "sna_PASTE_KEY_FROM_SETTINGS_PAGE",
+  "chats": [
+    "972501234567@s.whatsapp.net"
+  ],
+  "historyDays": 30,
+  "intervalSeconds": 60,
+  "batchSize": 200
+}

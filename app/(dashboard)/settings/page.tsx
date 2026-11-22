@@ -1,10 +1,10 @@
-import { Settings, MessageCircle, Mail, Bot, ShieldCheck, Bell, Link2, Activity, Sparkles, FlaskConical } from "lucide-react";
+import { Settings, MessageCircle, Mail, Bot, Laptop, ShieldCheck, Bell, Link2, Activity, Sparkles, FlaskConical } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { prisma, parseJson } from "@/lib/db";
 import { PageHeader } from "@/components/layout/page-header";
 import { ModeBadge } from "@/components/layout/mode-badge";
 import { Card, CardHeader, CardBody, Badge } from "@/components/ui";
-import { AllowlistEditor, CirclesKeyForm, DisconnectButton, MarkReadButton, ReviewQueue, SyncControls } from "@/components/crm/settings-panels";
+import { AgentKeyPanel, AllowlistEditor, CirclesKeyForm, DisconnectButton, MarkReadButton, ReviewQueue, SyncControls } from "@/components/crm/settings-panels";
 import { INSTINCT_STATUS } from "@/lib/integrations/instinct";
 import { GmailProvider } from "@/lib/integrations/gmail";
 import { aiMode, aiModel } from "@/lib/ai/analyze";
@@ -13,6 +13,7 @@ import { fmtDate, relativeHe } from "@/lib/utils";
 const PROVIDER_META: Record<string, { title: string; desc: string; icon: React.ReactNode }> = {
   mock_whatsapp: { title: "וואטסאפ — דמו (קבצי דוגמה)", desc: "מדמה קליטת הודעות מקבצים ב-fixtures/whatsapp. אין חיבור לחשבון אמיתי.", icon: <FlaskConical size={20} /> },
   mock_gmail: { title: "Gmail — דמו (קבצי דוגמה)", desc: "מדמה קליטת מיילים מקבצים ב-fixtures/gmail. אין חיבור לחשבון אמיתי.", icon: <FlaskConical size={20} /> },
+  mac_whatsapp: { title: "וואטסאפ דרך סוכן במק", desc: "סוכן קטן על המק שלכם קורא את מסד הנתונים המקומי של WhatsApp Desktop (אפליקציה רשמית, קריאה בלבד) ושולח לכאן רק שיחות שאישרתם. שני הצדדים של השיחה, השלמה אוטומטית כשהמק נדלק, ללא מכשיר מקושר נוסף.", icon: <Laptop size={20} /> },
   circles: { title: "וואטסאפ דרך Circles", desc: "חיבור ישיר ל-API של Circles עם מפתח אישי. קריאה בלבד; נקראות רק שיחות שאישרתם.", icon: <MessageCircle size={20} /> },
   gmail: { title: "Gmail (OAuth)", desc: "חיבור רשמי ל-Gmail בהרשאת קריאה בלבד (gmail.readonly). נקראים רק מיילים מכתובות שאישרתם.", icon: <Mail size={20} /> },
 };
@@ -27,7 +28,7 @@ export default async function SettingsPage() {
     prisma.ingestionRun.findMany({ where: { userId: user.id }, orderBy: { startedAt: "desc" }, take: 8 }),
   ]);
   const candOpts = candidates.map((c) => ({ id: c.id, label: c.apartment.address }));
-  const order = ["mock_whatsapp", "circles", "mock_gmail", "gmail"];
+  const order = ["mock_whatsapp", "mac_whatsapp", "circles", "mock_gmail", "gmail"];
   const sorted = [...connections].sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
 
   return (
@@ -50,10 +51,14 @@ export default async function SettingsPage() {
         {sorted.map((c) => {
           const meta = PROVIDER_META[c.provider];
           const isMock = c.provider.startsWith("mock");
-          const health = parseJson<{ chats?: { externalChatId: string; title: string; access?: string }[]; note?: string }>(c.health, {});
+          const health = parseJson<{ chats?: { externalChatId: string; title: string; access?: string }[]; note?: string; lastReportAt?: string }>(c.health, {});
+          const isPush = c.provider === "mac_whatsapp";
+          const reportAgeMs = health.lastReportAt ? Date.now() - Date.parse(health.lastReportAt) : null;
           const gmailConfigured = GmailProvider.isConfigured();
           const canSync = isMock || (c.provider === "circles" && Boolean(c.secretRef || process.env.CIRCLES_API_KEY)) || (c.provider === "gmail" && gmailConfigured && Boolean(c.secretRef));
-          const state = c.provider === "gmail" && !gmailConfigured ? "needs_setup" : c.provider === "circles" && !c.secretRef && !process.env.CIRCLES_API_KEY ? "disconnected" : c.state;
+          const state = isPush
+            ? (!c.secretRef ? "disconnected" : reportAgeMs == null ? "needs_setup" : reportAgeMs < 5 * 60_000 ? "connected" : "offline")
+            : c.provider === "gmail" && !gmailConfigured ? "needs_setup" : c.provider === "circles" && !c.secretRef && !process.env.CIRCLES_API_KEY ? "disconnected" : c.state;
           return (
             <Card key={c.id} className="fade-up">
               <CardHeader icon={meta.icon} title={<span className="flex items-center gap-2">{meta.title} <ModeBadge state={state} /></span>} subtitle={meta.desc} action={isMock || c.secretRef ? <DisconnectButton connectionId={c.id} isMock={isMock} /> : undefined} />
@@ -74,6 +79,7 @@ export default async function SettingsPage() {
                     </details>
                   </div>
                 )}
+                {isPush && <AgentKeyPanel hasKey={Boolean(c.secretRef)} lastReportAt={health.lastReportAt ?? null} agentNote={health.note ?? null} />}
                 {c.provider === "gmail" && (
                   <div className="text-sm text-ink-700 rounded-xl bg-ivory-100 p-3 space-y-1">
                     <p>{gmailConfigured ? "פרטי לקוח OAuth מוגדרים. השלמת ההתחברות דורשת אישור Google בחלון נפרד (זרימת OAuth מתועדת ב-docs/INTEGRATIONS.md)." : "דורש הגדרה: יש להגדיר GOOGLE_CLIENT_ID ו-GOOGLE_CLIENT_SECRET בקובץ .env (Google Cloud Console → OAuth client, scope gmail.readonly)."}</p>
@@ -82,9 +88,9 @@ export default async function SettingsPage() {
                 )}
                 <div>
                   <p className="text-sm font-medium mb-2 flex items-center gap-1.5"><ShieldCheck size={15} className="text-forest-700" /> שיחות מאושרות לקריאה ({c.allowlist.filter((a) => a.enabled).length})</p>
-                  <AllowlistEditor connectionId={c.id} items={c.allowlist.map((a) => ({ id: a.id, externalChatId: a.externalChatId, label: a.label, enabled: a.enabled, candidateId: a.candidateId }))} candidates={candOpts} discovered={health.chats ?? []} />
+                  <AllowlistEditor connectionId={c.id} items={c.allowlist.map((a) => ({ id: a.id, externalChatId: a.externalChatId, label: a.label, enabled: a.enabled, candidateId: a.candidateId }))} candidates={candOpts} discovered={health.chats ?? []} canRefresh={!isPush} />
                 </div>
-                <SyncControls connectionId={c.id} isMock={isMock} canSync={canSync} lastSyncedAt={c.lastSyncedAt?.toISOString() ?? null} />
+                {!isPush && <SyncControls connectionId={c.id} isMock={isMock} canSync={canSync} lastSyncedAt={c.lastSyncedAt?.toISOString() ?? null} />}
               </CardBody>
             </Card>
           );
