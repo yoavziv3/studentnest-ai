@@ -18,6 +18,11 @@ const PROVIDER_META: Record<string, { title: string; desc: string; icon: React.R
   gmail: { title: "Gmail (OAuth)", desc: "חיבור רשמי ל-Gmail בהרשאת קריאה בלבד (gmail.readonly). נקראים רק מיילים מכתובות שאישרתם.", icon: <Mail size={20} /> },
 };
 
+/** Milliseconds since an ISO timestamp (null when absent). Kept outside the component for render purity. */
+function ageMs(iso?: string | null): number | null {
+  return iso ? Date.now() - Date.parse(iso) : null;
+}
+
 export default async function SettingsPage() {
   const user = await requireUser();
   const [connections, candidates, review, notifications, runs] = await Promise.all([
@@ -53,7 +58,7 @@ export default async function SettingsPage() {
           const isMock = c.provider.startsWith("mock");
           const health = parseJson<{ chats?: { externalChatId: string; title: string; access?: string }[]; note?: string; lastReportAt?: string }>(c.health, {});
           const isPush = c.provider === "mac_whatsapp";
-          const reportAgeMs = health.lastReportAt ? Date.now() - Date.parse(health.lastReportAt) : null;
+          const reportAgeMs = ageMs(health.lastReportAt);
           const gmailConfigured = GmailProvider.isConfigured();
           const canSync = isMock || (c.provider === "circles" && Boolean(c.secretRef || process.env.CIRCLES_API_KEY)) || (c.provider === "gmail" && gmailConfigured && Boolean(c.secretRef));
           const state = isPush
