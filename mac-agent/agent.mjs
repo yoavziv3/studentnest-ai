@@ -49,9 +49,9 @@ function listChats(filter) {
 
 async function syncOnce(cfg, state) {
   const jids = cfg.chats.map((c) => (typeof c === "string" ? c : c.jid)).filter(Boolean);
-  if (jids.length === 0) { log("no chats configured; nothing to do"); return; }
-  const sessions = sql(`SELECT Z_PK pk, ZCONTACTJID jid, ZPARTNERNAME name FROM ZWACHATSESSION WHERE ZCONTACTJID IN (${jids.map(esc).join(",")})`);
-  if (sessions.length === 0) { log("none of the configured jids exist in the database"); return; }
+  const sessions = jids.length ? sql(`SELECT Z_PK pk, ZCONTACTJID jid, ZPARTNERNAME name FROM ZWACHATSESSION WHERE ZCONTACTJID IN (${jids.map(esc).join(",")})`) : [];
+  if (jids.length && sessions.length === 0) log("warning: none of the configured jids exist in the database");
+  if (jids.length === 0) log("no chats configured; sending heartbeat only");
   const chats = sessions.map((s) => ({ externalChatId: s.jid, title: s.name || s.jid, counterpartPhone: phoneFromJid(s.jid) }));
   const sinceSec = Math.floor(Date.now() / 1000) - (cfg.historyDays ?? 30) * 86400 - CORE_DATA_EPOCH;
   const messages = [];
