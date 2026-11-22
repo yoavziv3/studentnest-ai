@@ -1,9 +1,9 @@
 # Run evidence — run-1-viewing-proposal
 
-- **Date:** 2026-11-22T12:23:24.452Z (UTC; display timezone Asia/Jerusalem)
+- **Date:** 2026-11-22T15:16:15.155Z (UTC; display timezone Asia/Jerusalem)
 - **Input file:** `fixtures/whatsapp/run-1-viewing-proposal.json` — Run 1 — landlord proposes a viewing time (should become VIEWING_PROPOSED, not confirmed)
 - **AI mode:** **MOCK** (recorded fixtures, no model call)
-- **Ingestion run id:** cmwrt5no60001u08gnue6zbz1
+- **Ingestion run id:** cmwrzbxr80001u0eegptvysi7
 - **Counts:** input 2, processed 2, skipped (duplicates) 0, failures 0
 - **Duration:** 13 ms
 
@@ -60,28 +60,28 @@ Proposals: status → auto_applied (confidence 0.9)
 - **cand-001** (רחוב רגר 12): נוצר קשר → הוצע סיור; viewingAt — → 2026-11-24T15:00:00.000Z (confirmed=false); tasks 0 → 1; pending proposals 0 → 0
 
 ## Audit events written during this run
-- 2026-11-22T12:23:24.162Z [user/candidate] cand-001: הדירה נוספה למעקב
-- 2026-11-22T12:23:24.164Z [user/candidate] cand-002: הדירה נוספה למעקב
-- 2026-11-22T12:23:24.166Z [user/candidate] cand-003: הדירה נוספה למעקב
-- 2026-11-22T12:23:24.168Z [user/candidate] cand-004: הדירה נוספה למעקב
-- 2026-11-22T12:23:24.170Z [user/candidate] cand-005: הדירה נוספה למעקב
-- 2026-11-22T12:23:24.442Z [system/message] cand-001: נשלחה הודעה (whatsapp) מ-אני
-- 2026-11-22T12:23:24.444Z [system/message] cand-001: התקבלה הודעה (whatsapp) מ-דנה לוי
-- 2026-11-22T12:23:24.447Z [ai/analysis] cand-001: דנה אישרה שהדירה ברגר 12 עדיין זמינה והציעה סיור ביום שלישי ב-17:00. היא ציינה שכר דירה של 3,200 ש״ח ופיקדון של חודש.
-- 2026-11-22T12:23:24.448Z [ai/status_change] cand-001: הסטטוס שונה מ״נוצר קשר״ ל״הוצע סיור״
-- 2026-11-22T12:23:24.449Z [ai/field_change] cand-001: נרשם מועד סיור מוצע (טרם אושר): 2026-11-24T17:00:00+02:00
-- 2026-11-22T12:23:24.450Z [ai/task] cand-001: נוספה משימה: לאשר לדנה את מועד הסיור (יום שלישי 17:00)
+- 2026-11-22T15:16:14.725Z [user/candidate] cand-001: הדירה נוספה למעקב
+- 2026-11-22T15:16:14.727Z [user/candidate] cand-002: הדירה נוספה למעקב
+- 2026-11-22T15:16:14.729Z [user/candidate] cand-003: הדירה נוספה למעקב
+- 2026-11-22T15:16:14.731Z [user/candidate] cand-004: הדירה נוספה למעקב
+- 2026-11-22T15:16:14.733Z [user/candidate] cand-005: הדירה נוספה למעקב
+- 2026-11-22T15:16:15.145Z [system/message] cand-001: נשלחה הודעה (whatsapp) מ-אני
+- 2026-11-22T15:16:15.146Z [system/message] cand-001: התקבלה הודעה (whatsapp) מ-דנה לוי
+- 2026-11-22T15:16:15.149Z [ai/analysis] cand-001: דנה אישרה שהדירה ברגר 12 עדיין זמינה והציעה סיור ביום שלישי ב-17:00. היא ציינה שכר דירה של 3,200 ש״ח ופיקדון של חודש.
+- 2026-11-22T15:16:15.150Z [ai/status_change] cand-001: הסטטוס שונה מ״נוצר קשר״ ל״הוצע סיור״
+- 2026-11-22T15:16:15.152Z [ai/field_change] cand-001: נרשם מועד סיור מוצע (טרם אושר): 2026-11-24T17:00:00+02:00
+- 2026-11-22T15:16:15.153Z [ai/task] cand-001: נוספה משימה: לאשר לדנה את מועד הסיור (יום שלישי 17:00)
 
 ## Errors
 none
 
 ## Pipeline log
-- 2026-11-22T12:23:24.438Z **start** provider=mock_whatsapp mode=mock trigger=demo allowlisted=3
-- 2026-11-22T12:23:24.439Z **fetch** received 2 messages; health=demo (MOCK — 1 קובצי דוגמה)
-- 2026-11-22T12:23:24.441Z **link** conversation wa-chat-dana-levi -> cand-001 (matched contact +972505550001)
-- 2026-11-22T12:23:24.442Z **store** stored outbound wa-msg-1001 (not analyzed)
-- 2026-11-22T12:23:24.446Z **analyze** mode=mock model=MOCK-recorded-fixture validated=true latency=1ms
-- 2026-11-22T12:23:24.448Z **auto-apply** status CONTACTED -> VIEWING_PROPOSED
-- 2026-11-22T12:23:24.449Z **auto-apply** viewing_time=2026-11-24T17:00:00+02:00 (proposed, unconfirmed)
-- 2026-11-22T12:23:24.450Z **task** created: לאשר לדנה את מועד הסיור (יום שלישי 17:00)
-- 2026-11-22T12:23:24.450Z **end** output=2 skipped=0 failures=0 latency=13ms
+- 2026-11-22T15:16:15.141Z **start** provider=mock_whatsapp mode=mock trigger=demo allowlisted=3
+- 2026-11-22T15:16:15.141Z **fetch** received 2 messages; health=demo (MOCK — 1 קובצי דוגמה)
+- 2026-11-22T15:16:15.144Z **link** conversation wa-chat-dana-levi -> cand-001 (matched contact +972505550001)
+- 2026-11-22T15:16:15.145Z **store** stored outbound wa-msg-1001 (not analyzed)
+- 2026-11-22T15:16:15.149Z **analyze** mode=mock model=MOCK-recorded-fixture validated=true latency=1ms
+- 2026-11-22T15:16:15.151Z **auto-apply** status CONTACTED -> VIEWING_PROPOSED
+- 2026-11-22T15:16:15.152Z **auto-apply** viewing_time=2026-11-24T17:00:00+02:00 (proposed)
+- 2026-11-22T15:16:15.153Z **task** created: לאשר לדנה את מועד הסיור (יום שלישי 17:00)
+- 2026-11-22T15:16:15.154Z **end** output=2 skipped=0 failures=0 latency=13ms

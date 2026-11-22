@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { analyzeMessage } from "@/lib/ai/analyze";
 import { AnalysisOutputSchema, type Extraction } from "@/lib/ai/schema";
-import { HIGH_IMPACT_STATUSES, isForwardTransition, STATUS_LABELS_HE, type CandidateStatus } from "@/lib/crm/status";
+import { isForwardTransition, STATUS_LABELS_HE, type CandidateStatus } from "@/lib/crm/status";
 import { changeStatus, createTask, logAudit, notify, type ProposalPayload } from "@/lib/crm/service";
 import { normalizeEmail, normalizePhone } from "@/lib/crm/phone";
 import { providerForConnection, type IMessageProvider, type ProviderMessage } from "@/lib/integrations";
@@ -21,6 +21,8 @@ export interface IngestionSummary {
 export interface LogEntry { t: string; step: string; detail: string; messageId?: string }
 
 const AUTO_APPLY_MIN_CONFIDENCE = 0.75;
+/** Only the student decides to sign or walk away; every other forward move follows the conversation automatically. */
+const STUDENT_DECISION_STATUSES: CandidateStatus[] = ["SIGNED", "REJECTED"];
 
 /**
  * Cursor storage encoding. The D1 driver adapter infers column types from values, so a bare ISO
@@ -124,6 +126,14 @@ export async function runIngestion(opts: {
       });
       if (convo.candidateId) await logAudit(convo.candidateId, "system", "message", `${m.direction === "inbound" ? "התקבלה" : "נשלחה"} הודעה (${source}) מ-${m.senderLabel}`, { messageId: stored.id, externalId: m.externalId });
       if (m.direction !== "inbound") {
+        // Deterministic rule: the student wrote to the landlord → the candidate is at least CONTACTED.
+        if (convo.candidateId) {
+          const cand = await prisma.candidate.findUnique({ where: { id: convo.candidateId }, select: { status: true } });
+          if (cand && cand.status === "SAVED") {
+            await changeStatus({ userId: opts.userId, candidateId: convo.candidateId, to: "CONTACTED", actor: "system", reason: "נשלחה הודעה לבעל הדירה", evidenceMessageId: stored.id });
+            push("auto-apply", "status SAVED -> CONTACTED (outbound message)", m.externalId);
+          }
+        }
         push("store", `stored outbound ${m.externalId} (not analyzed)`, m.externalId);
         outputCount++;
         continue;
@@ -173,6 +183,16 @@ export async function runIngestion(opts: {
     }
   }
 
+  // Deterministic sweep: contacted, last message is ours and the landlord has been silent for 12h+ → WAITING_RESPONSE
+  const waiting = await prisma.candidate.findMany({ where: { userId: opts.userId, status: "CONTACTED", archivedAt: null }, include: { conversations: { include: { messages: { orderBy: { sentAt: "desc" }, take: 1 } } } } });
+  for (const c of waiting) {
+    const last = c.conversations.flatMap((cv) => cv.messages).sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime())[0];
+    if (last && last.direction === "outbound" && Date.now() - last.sentAt.getTime() > 12 * 3600_000) {
+      await changeStatus({ userId: opts.userId, candidateId: c.id, to: "WAITING_RESPONSE", actor: "system", reason: "לא התקבלה תשובה מבעל הדירה מעל 12 שעות", evidenceMessageId: last.id });
+      push("auto-apply", `status CONTACTED -> WAITING_RESPONSE (${c.id})`);
+    }
+  }
+
   const latencyMs = Date.now() - t0;
   const healthState = fetched.health.ok ? (provider.mode === "mock" ? "demo" : "connected") : fetched.health.state;
   await prisma.connection.update({
@@ -213,16 +233,16 @@ async function applyRules(a: {
   // Status
   if (x.proposed_status && x.proposed_status !== a.currentStatus) {
     const to = x.proposed_status;
-    const highImpact = HIGH_IMPACT_STATUSES.includes(to);
+    const studentDecision = STUDENT_DECISION_STATUSES.includes(to);
     const forward = isForwardTransition(a.currentStatus, to);
-    const canAuto = !x.needs_human_review && x.confidence >= AUTO_APPLY_MIN_CONFIDENCE && !highImpact && forward;
+    const canAuto = x.confidence >= AUTO_APPLY_MIN_CONFIDENCE && !studentDecision && forward;
     const summary = `שינוי סטטוס ל״${STATUS_LABELS_HE[to]}״`;
     if (canAuto) {
       await changeStatus({ userId: a.userId, candidateId: a.candidateId, to, actor: "ai", reason: x.summary_he, evidenceMessageId: a.messageId });
       await prisma.proposal.create({ data: { candidateId: a.candidateId, analysisId: a.analysisId, kind: "status", payload: JSON.stringify({ kind: "status", from: a.currentStatus, to, summary_he: summary }), evidenceMessageId: a.messageId, state: "auto_applied", reason: `confidence ${x.confidence}`, resolvedAt: new Date() } });
       a.push("auto-apply", `status ${a.currentStatus} -> ${to}`, a.externalId);
     } else {
-      const why = x.needs_human_review ? x.review_reason_he ?? "נדרשת בדיקה" : highImpact ? "שינוי בעל השפעה גבוהה" : !forward ? "מעבר אחורה בתהליך" : "רמת ביטחון נמוכה";
+      const why = studentDecision ? "החלטה שלך (חתימה/דחייה) — לא מבוצעת אוטומטית" : !forward ? "מעבר אחורה בתהליך" : x.review_reason_he ?? "רמת ביטחון נמוכה";
       await propose({ kind: "status", from: a.currentStatus, to, summary_he: summary }, why);
     }
   }
@@ -238,10 +258,11 @@ async function applyRules(a: {
       const same = a.viewingAt && Math.abs(a.viewingAt.getTime() - Date.parse(iso)) < 60_000;
       if (same) continue;
       const conflict = Boolean(a.viewingAt);
-      if (!conflict && !x.needs_human_review && x.detected_intent === "VIEWING_PROPOSAL") {
-        await prisma.candidate.update({ where: { id: a.candidateId }, data: { viewingAt: new Date(iso), viewingConfirmed: false } });
-        await logAudit(a.candidateId, "ai", "field_change", `נרשם מועד סיור מוצע (טרם אושר): ${f.value}`, { field: "viewing_time", to: iso, evidenceMessageId: a.messageId, evidence: f.evidence_quote });
-        a.push("auto-apply", `viewing_time=${iso} (proposed, unconfirmed)`, a.externalId);
+      const confirmed = x.detected_intent === "VIEWING_CONFIRMATION";
+      if ((!conflict || confirmed) && x.confidence >= AUTO_APPLY_MIN_CONFIDENCE && (x.detected_intent === "VIEWING_PROPOSAL" || confirmed)) {
+        await prisma.candidate.update({ where: { id: a.candidateId }, data: { viewingAt: new Date(iso), viewingConfirmed: confirmed } });
+        await logAudit(a.candidateId, "ai", "field_change", confirmed ? `מועד הסיור אושר על ידי בעל הדירה: ${f.value}` : `נרשם מועד סיור מוצע (טרם אושר): ${f.value}`, { field: "viewing_time", to: iso, confirmed, evidenceMessageId: a.messageId, evidence: f.evidence_quote });
+        a.push("auto-apply", `viewing_time=${iso} (${confirmed ? "confirmed" : "proposed"})`, a.externalId);
       } else {
         await propose({ kind: "field", field: "viewing_time", current: a.viewingAt?.toISOString() ?? null, proposed: iso, summary_he: `עדכון מועד סיור ל-${f.value}` }, conflict ? "סותר מועד קיים" : "נדרש אישור");
       }

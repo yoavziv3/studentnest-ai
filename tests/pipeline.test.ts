@@ -5,7 +5,6 @@ freshTestDb();
 const { prisma } = await import("@/lib/db");
 const { runIngestion } = await import("@/lib/ingestion/pipeline");
 const { MockProvider } = await import("@/lib/integrations/mock");
-const { resolveProposal } = await import("@/lib/crm/service");
 
 const USER = "user-demo";
 async function conn(provider: string) {
@@ -47,16 +46,12 @@ describe("ingestion pipeline (MOCK mode)", () => {
     expect(await prisma.message.count()).toBe(2);
   });
 
-  it("run 2: 'unavailable' is high-impact -> pending proposal, status unchanged until approved", async () => {
+  it("run 2: 'unavailable' moves the card automatically (auditable, revertible)", async () => {
     await ingest("fixtures/whatsapp/run-2-unavailable.json");
-    const c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-003" }, include: { proposals: true } });
-    expect(c.status).toBe("WAITING_RESPONSE");
-    const p = c.proposals.find((p) => p.kind === "status" && p.state === "pending");
-    expect(p).toBeTruthy();
-    expect(JSON.parse(p!.payload).to).toBe("UNAVAILABLE");
-    await resolveProposal({ userId: USER, proposalId: p!.id, approve: true });
-    const c2 = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-003" } });
-    expect(c2.status).toBe("UNAVAILABLE");
+    const c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-003" }, include: { proposals: true, auditEvents: true } });
+    expect(c.status).toBe("UNAVAILABLE");
+    expect(c.proposals.some((p) => p.kind === "status" && p.state === "auto_applied")).toBe(true);
+    expect(c.auditEvents.some((e) => e.type === "status_change" && e.actor === "ai")).toBe(true);
   });
 
   it("run 3: unknown sender never updates an arbitrary apartment; explicit confirmation needs approval", async () => {
@@ -67,11 +62,10 @@ describe("ingestion pipeline (MOCK mode)", () => {
     expect(unknown.needsReview).toBe(true);
     const notif = await prisma.notification.findFirst({ where: { title: { contains: "לא משויכת" } } });
     expect(notif).toBeTruthy();
-    // Dana's confirmation: still VIEWING_PROPOSED until the student approves
-    const c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-001" }, include: { proposals: { where: { state: "pending" } } } });
-    expect(c.status).toBe("VIEWING_PROPOSED");
-    expect(c.viewingConfirmed).toBe(false);
-    expect(c.proposals.some((p) => JSON.parse(p.payload).to === "VIEWING_CONFIRMED")).toBe(true);
+    // Dana's explicit confirmation moves the card to VIEWING_CONFIRMED and marks the viewing confirmed
+    const c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-001" } });
+    expect(c.status).toBe("VIEWING_CONFIRMED");
+    expect(c.viewingConfirmed).toBe(true);
     // No other candidate changed because of the unknown sender
     for (const s of snapshot) {
       if (s.id === "cand-001") continue;
@@ -80,13 +74,25 @@ describe("ingestion pipeline (MOCK mode)", () => {
     }
   });
 
-  it("run 4: contract e-mail -> CONTRACT_RECEIVED proposal + tasks, rent conflict detected", async () => {
+  it("run 4: contract e-mail -> CONTRACT_RECEIVED automatically + tasks", async () => {
     const s = await ingest("fixtures/gmail/run-4-contract-email.json");
     expect(s.failures).toHaveLength(0);
-    const c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-002" }, include: { proposals: { where: { state: "pending" } }, tasks: true } });
-    expect(c.status).toBe("NEGOTIATING");
-    expect(c.proposals.some((p) => p.kind === "status" && JSON.parse(p.payload).to === "CONTRACT_RECEIVED")).toBe(true);
+    const c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-002" }, include: { tasks: true } });
+    expect(c.status).toBe("CONTRACT_RECEIVED");
     expect(c.tasks.filter((t) => t.source === "ai")).toHaveLength(2);
+  });
+
+  it("student decisions (SIGNED / REJECTED) are never applied automatically; outbound messages mark CONTACTED", async () => {
+    const { MockProvider } = await import("@/lib/integrations/mock");
+    // simulate via push-style fixture: an outbound message to Avi (cand-004, SAVED)
+    const { PushProvider } = await import("@/lib/integrations/push");
+    const conn = await prisma.connection.findUniqueOrThrow({ where: { userId_provider: { userId: USER, provider: "mock_whatsapp" } } });
+    await prisma.chatAllowlist.create({ data: { connectionId: conn.id, externalChatId: "972535550004@s.whatsapp.net", label: "אבי פרץ" } });
+    const provider = new PushProvider({ agent: "t", chats: [], messages: [{ externalChatId: "972535550004@s.whatsapp.net", chatTitle: "אבי פרץ", counterpartPhone: "+972535550004", externalId: "out-1", direction: "outbound", senderLabel: "אני", body: "היי אבי, הדירה במצדה 27 זמינה?", sentAt: "2026-11-20T10:00:00+02:00" }] });
+    await runIngestion({ userId: USER, connectionId: conn.id, trigger: "test", provider, ignoreCursor: true });
+    const c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-004" } });
+    expect(c.status).toBe("WAITING_RESPONSE"); // outbound → CONTACTED, then >12h of silence → WAITING_RESPONSE
+    void MockProvider;
   });
 
   it("records every analysis with model + prompt version and an ingestion run log", async () => {

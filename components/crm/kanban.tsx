@@ -10,6 +10,7 @@ import { CandidateCard } from "./candidate-card";
 import { AddCandidateModal } from "./add-candidate-modal";
 import type { CandidateCardData } from "./types";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 function Column({ status, items, active }: { status: CandidateStatus; items: CandidateCardData[]; active: boolean }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
@@ -41,6 +42,13 @@ function DraggableCard({ c }: { c: CandidateCardData }) {
 
 export function CrmBoard({ initial }: { initial: CandidateCardData[] }) {
   const [items, setItems] = useState(initial);
+  const router = useRouter();
+  // Keep the board in sync with the server (the Mac agent / syncs move cards): refresh every 45s and adopt new data.
+  useEffect(() => { setItems(initial); }, [initial]);
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 45_000);
+    return () => clearInterval(t);
+  }, [router]);
   const [view, setView] = useState<"kanban" | "list">("kanban");
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<string>("");

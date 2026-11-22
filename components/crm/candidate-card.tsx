@@ -1,11 +1,14 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
-import { BedDouble, Ruler, CalendarClock, ClipboardCheck, Sparkles, MessageSquareText, GripVertical } from "lucide-react";
-import { fmtDate, fmtMoney, cn } from "@/lib/utils";
+import { BedDouble, Ruler, CalendarClock, ClipboardCheck, Sparkles, MessageSquareText, GripVertical, MessageCircle } from "lucide-react";
+import { ChatModal } from "./chat-modal";
+import { fmtDate, fmtMoney, cn, relativeHe } from "@/lib/utils";
 import { Badge } from "@/components/ui";
 import type { CandidateCardData } from "./types";
 
 export function CandidateCard({ c, dragging, handleProps }: { c: CandidateCardData; dragging?: boolean; handleProps?: Record<string, unknown> }) {
+  const [chatOpen, setChatOpen] = useState(false);
   return (
     <div className={cn("card p-3 overflow-hidden transition-shadow", dragging && "shadow-soft ring-2 ring-forest-300 rotate-[0.5deg]")}>
       <div className="flex gap-3">
@@ -32,7 +35,14 @@ export function CandidateCard({ c, dragging, handleProps }: { c: CandidateCardDa
         <span className="flex items-center gap-1"><ClipboardCheck size={13} /> {c.openTasks ? `${c.openTasks} משימות` : "ללא משימות"}</span>
         <span className="flex items-center gap-1"><CalendarClock size={13} /> {c.viewingAt ? `${fmtDate(c.viewingAt, "EEE HH:mm")}${c.viewingConfirmed ? "" : " (טרם אושר)"}` : "ללא סיור"}</span>
       </div>
+      <div className="mt-2.5 flex items-center justify-between gap-2">
+        <button type="button" onClick={() => setChatOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-forest-50 px-2.5 py-1 text-xs font-medium text-forest-800 hover:bg-forest-100">
+          <MessageCircle size={13} /> צ׳אט{c.messageCount ? ` (${c.messageCount})` : ""}
+        </button>
+        {c.lastMessageAt && <span className="text-[11px] text-ink-500">הודעה אחרונה {relativeHe(c.lastMessageAt)}</span>}
+      </div>
       {c.pendingProposals > 0 && <Badge tone="amber" className="mt-2"><Sparkles size={11} /> {c.pendingProposals} הצעות AI לאישור</Badge>}
+      {!dragging && <ChatModal candidateId={c.id} title={c.address} open={chatOpen} onClose={() => setChatOpen(false)} />}
     </div>
   );
 }

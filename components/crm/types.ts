@@ -13,5 +13,7 @@ export interface CandidateCardData {
   openTasks: number;
   pendingProposals: number;
   lastSummary: string | null;
+  messageCount: number;
+  lastMessageAt: string | null;
   updatedAt: string;
 }

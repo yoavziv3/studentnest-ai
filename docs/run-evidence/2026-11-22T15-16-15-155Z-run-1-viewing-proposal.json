@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-22T12:23:24.452Z",
+  "date": "2026-11-22T15:16:15.155Z",
   "timezone": "Asia/Jerusalem",
   "input": {
     "file": "fixtures/whatsapp/run-1-viewing-proposal.json",
@@ -26,7 +26,7 @@
   "aiMode": "mock",
   "model": "MOCK-recorded-fixture",
   "summary": {
-    "runId": "cmwrt5no60001u08gnue6zbz1",
+    "runId": "cmwrzbxr80001u0eegptvysi7",
     "provider": "mock_whatsapp",
     "mode": "mock",
     "inputCount": 2,
@@ -41,53 +41,53 @@
     },
     "log": [
       {
-        "t": "2026-11-22T12:23:24.438Z",
+        "t": "2026-11-22T15:16:15.141Z",
         "step": "start",
         "detail": "provider=mock_whatsapp mode=mock trigger=demo allowlisted=3"
       },
       {
-        "t": "2026-11-22T12:23:24.439Z",
+        "t": "2026-11-22T15:16:15.141Z",
         "step": "fetch",
         "detail": "received 2 messages; health=demo (MOCK — 1 קובצי דוגמה)"
       },
       {
-        "t": "2026-11-22T12:23:24.441Z",
+        "t": "2026-11-22T15:16:15.144Z",
         "step": "link",
         "detail": "conversation wa-chat-dana-levi -> cand-001 (matched contact +972505550001)",
         "messageId": "wa-msg-1001"
       },
       {
-        "t": "2026-11-22T12:23:24.442Z",
+        "t": "2026-11-22T15:16:15.145Z",
         "step": "store",
         "detail": "stored outbound wa-msg-1001 (not analyzed)",
         "messageId": "wa-msg-1001"
       },
       {
-        "t": "2026-11-22T12:23:24.446Z",
+        "t": "2026-11-22T15:16:15.149Z",
         "step": "analyze",
         "detail": "mode=mock model=MOCK-recorded-fixture validated=true latency=1ms",
         "messageId": "wa-msg-1002"
       },
       {
-        "t": "2026-11-22T12:23:24.448Z",
+        "t": "2026-11-22T15:16:15.151Z",
         "step": "auto-apply",
         "detail": "status CONTACTED -> VIEWING_PROPOSED",
         "messageId": "wa-msg-1002"
       },
       {
-        "t": "2026-11-22T12:23:24.449Z",
+        "t": "2026-11-22T15:16:15.152Z",
         "step": "auto-apply",
-        "detail": "viewing_time=2026-11-24T17:00:00+02:00 (proposed, unconfirmed)",
+        "detail": "viewing_time=2026-11-24T17:00:00+02:00 (proposed)",
         "messageId": "wa-msg-1002"
       },
       {
-        "t": "2026-11-22T12:23:24.450Z",
+        "t": "2026-11-22T15:16:15.153Z",
         "step": "task",
         "detail": "created: לאשר לדנה את מועד הסיור (יום שלישי 17:00)",
         "messageId": "wa-msg-1002"
       },
       {
-        "t": "2026-11-22T12:23:24.450Z",
+        "t": "2026-11-22T15:16:15.154Z",
         "step": "end",
         "detail": "output=2 skipped=0 failures=0 latency=13ms"
       }
@@ -98,7 +98,7 @@
       "messageExternalId": "wa-msg-1002",
       "mode": "mock",
       "model": "MOCK-recorded-fixture",
-      "prompt": "crm-extract-v1.2",
+      "prompt": "crm-extract-v1.3",
       "validated": true,
       "latencyMs": 1,
       "inputTokens": null,
@@ -181,77 +181,77 @@
   ],
   "auditEvents": [
     {
-      "at": "2026-11-22T12:23:24.162Z",
+      "at": "2026-11-22T15:16:14.725Z",
       "candidate": "cand-001",
       "actor": "user",
       "type": "candidate",
       "summary": "הדירה נוספה למעקב"
     },
     {
-      "at": "2026-11-22T12:23:24.164Z",
+      "at": "2026-11-22T15:16:14.727Z",
       "candidate": "cand-002",
       "actor": "user",
       "type": "candidate",
       "summary": "הדירה נוספה למעקב"
     },
     {
-      "at": "2026-11-22T12:23:24.166Z",
+      "at": "2026-11-22T15:16:14.729Z",
       "candidate": "cand-003",
       "actor": "user",
       "type": "candidate",
       "summary": "הדירה נוספה למעקב"
     },
     {
-      "at": "2026-11-22T12:23:24.168Z",
+      "at": "2026-11-22T15:16:14.731Z",
       "candidate": "cand-004",
       "actor": "user",
       "type": "candidate",
       "summary": "הדירה נוספה למעקב"
     },
     {
-      "at": "2026-11-22T12:23:24.170Z",
+      "at": "2026-11-22T15:16:14.733Z",
       "candidate": "cand-005",
       "actor": "user",
       "type": "candidate",
       "summary": "הדירה נוספה למעקב"
     },
     {
-      "at": "2026-11-22T12:23:24.442Z",
+      "at": "2026-11-22T15:16:15.145Z",
       "candidate": "cand-001",
       "actor": "system",
       "type": "message",
       "summary": "נשלחה הודעה (whatsapp) מ-אני"
     },
     {
-      "at": "2026-11-22T12:23:24.444Z",
+      "at": "2026-11-22T15:16:15.146Z",
       "candidate": "cand-001",
       "actor": "system",
       "type": "message",
       "summary": "התקבלה הודעה (whatsapp) מ-דנה לוי"
     },
     {
-      "at": "2026-11-22T12:23:24.447Z",
+      "at": "2026-11-22T15:16:15.149Z",
       "candidate": "cand-001",
       "actor": "ai",
       "type": "analysis",
       "summary": "דנה אישרה שהדירה ברגר 12 עדיין זמינה והציעה סיור ביום שלישי ב-17:00. היא ציינה שכר דירה של 3,200 ש״ח ופיקדון של חודש."
     },
     {
-      "at": "2026-11-22T12:23:24.448Z",
+      "at": "2026-11-22T15:16:15.150Z",
       "candidate": "cand-001",
       "actor": "ai",
       "type": "status_change",
       "summary": "הסטטוס שונה מ״נוצר קשר״ ל״הוצע סיור״"
     },
     {
-      "at": "2026-11-22T12:23:24.449Z",
+      "at": "2026-11-22T15:16:15.152Z",
       "candidate": "cand-001",
       "actor": "ai",
       "type": "field_change",
       "summary": "נרשם מועד סיור מוצע (טרם אושר): 2026-11-24T17:00:00+02:00"
     },
     {
-      "at": "2026-11-22T12:23:24.450Z",
+      "at": "2026-11-22T15:16:15.153Z",
       "candidate": "cand-001",
       "actor": "ai",
       "type": "task",

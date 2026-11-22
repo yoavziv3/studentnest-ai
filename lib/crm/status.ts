@@ -3,7 +3,6 @@ import { z } from "zod";
 /** The single validated status enum for a user-apartment candidate. */
 export const CANDIDATE_STATUSES = [
   "SAVED",
-  "CONTACT_PLANNED",
   "CONTACTED",
   "WAITING_RESPONSE",
   "VIEWING_PROPOSED",
@@ -20,7 +19,6 @@ export const CandidateStatusSchema = z.enum(CANDIDATE_STATUSES);
 
 export const STATUS_LABELS_HE: Record<CandidateStatus, string> = {
   SAVED: "נשמר",
-  CONTACT_PLANNED: "מתוכננת פנייה",
   CONTACTED: "נוצר קשר",
   WAITING_RESPONSE: "ממתין לתשובה",
   VIEWING_PROPOSED: "הוצע סיור",
@@ -33,10 +31,9 @@ export const STATUS_LABELS_HE: Record<CandidateStatus, string> = {
 };
 
 export const STATUS_DESCRIPTIONS_HE: Record<CandidateStatus, string> = {
-  SAVED: "דירות שנשמרו וממתינות לפנייה",
-  CONTACT_PLANNED: "תכננתם לפנות לבעל הדירה",
-  CONTACTED: "נשלחה פנייה ראשונה",
-  WAITING_RESPONSE: "ממתינים לתשובה מבעל הדירה",
+  SAVED: "דירות שנשמרו וטרם נוצר קשר",
+  CONTACTED: "שלחתם הודעה לבעל הדירה",
+  WAITING_RESPONSE: "פניתם ולא התקבלה תשובה",
   VIEWING_PROPOSED: "הוצע מועד לסיור, טרם אושר",
   VIEWING_CONFIRMED: "מועד הסיור אושר על ידי שני הצדדים",
   NEGOTIATING: "דנים במחיר ובתנאים",
@@ -49,7 +46,6 @@ export const STATUS_DESCRIPTIONS_HE: Record<CandidateStatus, string> = {
 /** Board columns (active pipeline). Terminal statuses are grouped in a separate rail. */
 export const BOARD_COLUMNS: CandidateStatus[] = [
   "SAVED",
-  "CONTACT_PLANNED",
   "CONTACTED",
   "WAITING_RESPONSE",
   "VIEWING_PROPOSED",
@@ -90,7 +86,6 @@ export function isValidStatus(s: string): s is CandidateStatus {
 
 export const STATUS_TONES: Record<CandidateStatus, string> = {
   SAVED: "bg-sage-100 text-forest-800",
-  CONTACT_PLANNED: "bg-sky-50 text-sky-900",
   CONTACTED: "bg-sky-100 text-sky-900",
   WAITING_RESPONSE: "bg-amber-50 text-amber-900",
   VIEWING_PROPOSED: "bg-amber-100 text-amber-900",

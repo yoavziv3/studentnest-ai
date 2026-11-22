@@ -9,7 +9,7 @@ export default async function ApartmentsPage() {
   const user = await requireUser();
   const cands = await prisma.candidate.findMany({
     where: { userId: user.id, archivedAt: null },
-    include: { apartment: true, contacts: true, tasks: { where: { state: "open" } }, proposals: { where: { state: "pending" } }, analyses: { orderBy: { createdAt: "desc" }, take: 1 } },
+    include: { apartment: true, contacts: true, tasks: { where: { state: "open" } }, proposals: { where: { state: "pending" } }, analyses: { orderBy: { createdAt: "desc" }, take: 1 }, conversations: { include: { _count: { select: { messages: true } }, messages: { orderBy: { sentAt: "desc" }, take: 1 } } } },
     orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
   });
   const data: CandidateCardData[] = cands.map((c) => {
@@ -17,6 +17,8 @@ export default async function ApartmentsPage() {
     return {
       id: c.id, status: c.status, address: c.apartment.address, neighborhood: c.apartment.neighborhood, monthlyRent: c.apartment.monthlyRent, roomCount: c.apartment.roomCount, sqm: c.apartment.sqm, imageUrl: c.apartment.imageUrl,
       landlordName: c.contacts[0]?.name ?? null, viewingAt: c.viewingAt?.toISOString() ?? null, viewingConfirmed: c.viewingConfirmed, openTasks: c.tasks.length, pendingProposals: c.proposals.length, lastSummary: last?.summary_he ?? null, updatedAt: c.updatedAt.toISOString(),
+      messageCount: c.conversations.reduce((n, cv) => n + cv._count.messages, 0),
+      lastMessageAt: c.conversations.flatMap((cv) => cv.messages).sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime())[0]?.sentAt.toISOString() ?? null,
     };
   });
   return (

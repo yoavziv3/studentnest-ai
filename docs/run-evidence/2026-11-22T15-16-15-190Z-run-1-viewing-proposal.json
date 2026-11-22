@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-22T12:23:24.488Z",
+  "date": "2026-11-22T15:16:15.190Z",
   "timezone": "Asia/Jerusalem",
   "input": {
     "file": "fixtures/whatsapp/run-1-viewing-proposal.json",
@@ -26,14 +26,14 @@
   "aiMode": "mock",
   "model": "MOCK-recorded-fixture",
   "summary": {
-    "runId": "cmwrt5npi0033u08gjoaf6r3g",
+    "runId": "cmwrzbxsk002xu0eeow51sfjb",
     "provider": "mock_whatsapp",
     "mode": "mock",
     "inputCount": 2,
     "outputCount": 0,
     "skippedCount": 2,
     "failures": [],
-    "latencyMs": 0,
+    "latencyMs": 1,
     "health": {
       "ok": true,
       "state": "demo",
@@ -41,31 +41,31 @@
     },
     "log": [
       {
-        "t": "2026-11-22T12:23:24.486Z",
+        "t": "2026-11-22T15:16:15.188Z",
         "step": "start",
         "detail": "provider=mock_whatsapp mode=mock trigger=demo allowlisted=3"
       },
       {
-        "t": "2026-11-22T12:23:24.486Z",
+        "t": "2026-11-22T15:16:15.188Z",
         "step": "fetch",
         "detail": "received 2 messages; health=demo (MOCK — 1 קובצי דוגמה)"
       },
       {
-        "t": "2026-11-22T12:23:24.486Z",
+        "t": "2026-11-22T15:16:15.189Z",
         "step": "dedupe",
         "detail": "skipped duplicate wa-msg-1001",
         "messageId": "wa-msg-1001"
       },
       {
-        "t": "2026-11-22T12:23:24.486Z",
+        "t": "2026-11-22T15:16:15.189Z",
         "step": "dedupe",
         "detail": "skipped duplicate wa-msg-1002",
         "messageId": "wa-msg-1002"
       },
       {
-        "t": "2026-11-22T12:23:24.487Z",
+        "t": "2026-11-22T15:16:15.189Z",
         "step": "end",
-        "detail": "output=0 skipped=2 failures=0 latency=0ms"
+        "detail": "output=0 skipped=2 failures=0 latency=1ms"
       }
     ]
   },
@@ -73,182 +73,182 @@
   "diff": [],
   "auditEvents": [
     {
-      "at": "2026-11-22T12:23:24.162Z",
+      "at": "2026-11-22T15:16:14.725Z",
       "candidate": "cand-001",
       "actor": "user",
       "type": "candidate",
       "summary": "הדירה נוספה למעקב"
     },
     {
-      "at": "2026-11-22T12:23:24.164Z",
+      "at": "2026-11-22T15:16:14.727Z",
       "candidate": "cand-002",
       "actor": "user",
       "type": "candidate",
       "summary": "הדירה נוספה למעקב"
     },
     {
-      "at": "2026-11-22T12:23:24.166Z",
+      "at": "2026-11-22T15:16:14.729Z",
       "candidate": "cand-003",
       "actor": "user",
       "type": "candidate",
       "summary": "הדירה נוספה למעקב"
     },
     {
-      "at": "2026-11-22T12:23:24.168Z",
+      "at": "2026-11-22T15:16:14.731Z",
       "candidate": "cand-004",
       "actor": "user",
       "type": "candidate",
       "summary": "הדירה נוספה למעקב"
     },
     {
-      "at": "2026-11-22T12:23:24.170Z",
+      "at": "2026-11-22T15:16:14.733Z",
       "candidate": "cand-005",
       "actor": "user",
       "type": "candidate",
       "summary": "הדירה נוספה למעקב"
     },
     {
-      "at": "2026-11-22T12:23:24.442Z",
+      "at": "2026-11-22T15:16:15.145Z",
       "candidate": "cand-001",
       "actor": "system",
       "type": "message",
       "summary": "נשלחה הודעה (whatsapp) מ-אני"
     },
     {
-      "at": "2026-11-22T12:23:24.444Z",
+      "at": "2026-11-22T15:16:15.146Z",
       "candidate": "cand-001",
       "actor": "system",
       "type": "message",
       "summary": "התקבלה הודעה (whatsapp) מ-דנה לוי"
     },
     {
-      "at": "2026-11-22T12:23:24.447Z",
+      "at": "2026-11-22T15:16:15.149Z",
       "candidate": "cand-001",
       "actor": "ai",
       "type": "analysis",
       "summary": "דנה אישרה שהדירה ברגר 12 עדיין זמינה והציעה סיור ביום שלישי ב-17:00. היא ציינה שכר דירה של 3,200 ש״ח ופיקדון של חודש."
     },
     {
-      "at": "2026-11-22T12:23:24.448Z",
+      "at": "2026-11-22T15:16:15.150Z",
       "candidate": "cand-001",
       "actor": "ai",
       "type": "status_change",
       "summary": "הסטטוס שונה מ״נוצר קשר״ ל״הוצע סיור״"
     },
     {
-      "at": "2026-11-22T12:23:24.449Z",
+      "at": "2026-11-22T15:16:15.152Z",
       "candidate": "cand-001",
       "actor": "ai",
       "type": "field_change",
       "summary": "נרשם מועד סיור מוצע (טרם אושר): 2026-11-24T17:00:00+02:00"
     },
     {
-      "at": "2026-11-22T12:23:24.450Z",
+      "at": "2026-11-22T15:16:15.153Z",
       "candidate": "cand-001",
       "actor": "ai",
       "type": "task",
       "summary": "נוספה משימה: לאשר לדנה את מועד הסיור (יום שלישי 17:00)"
     },
     {
-      "at": "2026-11-22T12:23:24.455Z",
+      "at": "2026-11-22T15:16:15.159Z",
       "candidate": "cand-003",
       "actor": "system",
       "type": "message",
       "summary": "התקבלה הודעה (whatsapp) מ-מיכל אברהם"
     },
     {
-      "at": "2026-11-22T12:23:24.456Z",
+      "at": "2026-11-22T15:16:15.161Z",
       "candidate": "cand-003",
       "actor": "ai",
       "type": "analysis",
       "summary": "מיכל הודיעה שהדירה בפלמ״ח 7 כבר הושכרה אתמול ואינה זמינה עוד."
     },
     {
-      "at": "2026-11-22T12:23:24.457Z",
+      "at": "2026-11-22T15:16:15.163Z",
       "candidate": "cand-003",
       "actor": "ai",
-      "type": "proposal",
-      "summary": "הצעת AI ממתינה לאישור: שינוי סטטוס ל״לא זמין״"
+      "type": "status_change",
+      "summary": "הסטטוס שונה מ״ממתין לתשובה״ ל״לא זמין״"
     },
     {
-      "at": "2026-11-22T12:23:24.458Z",
+      "at": "2026-11-22T15:16:15.164Z",
       "candidate": "cand-003",
       "actor": "ai",
       "type": "task",
       "summary": "נוספה משימה: לסמן את הדירה כלא זמינה ולהסיר ממעקב"
     },
     {
-      "at": "2026-11-22T12:23:24.465Z",
+      "at": "2026-11-22T15:16:15.171Z",
       "candidate": "cand-001",
       "actor": "system",
       "type": "message",
       "summary": "נשלחה הודעה (whatsapp) מ-אני"
     },
     {
-      "at": "2026-11-22T12:23:24.469Z",
+      "at": "2026-11-22T15:16:15.172Z",
       "candidate": "cand-001",
       "actor": "system",
       "type": "message",
       "summary": "התקבלה הודעה (whatsapp) מ-דנה לוי"
     },
     {
-      "at": "2026-11-22T12:23:24.471Z",
+      "at": "2026-11-22T15:16:15.173Z",
       "candidate": "cand-001",
       "actor": "ai",
       "type": "analysis",
       "summary": "דנה אישרה סופית את הסיור ביום שלישי 24.11 בשעה 17:00 ברגר 12 וביקשה להתקשר בהגעה."
     },
     {
-      "at": "2026-11-22T12:23:24.471Z",
+      "at": "2026-11-22T15:16:15.174Z",
       "candidate": "cand-001",
       "actor": "ai",
-      "type": "proposal",
-      "summary": "הצעת AI ממתינה לאישור: שינוי סטטוס ל״סיור מאושר״"
+      "type": "status_change",
+      "summary": "הסטטוס שונה מ״הוצע סיור״ ל״סיור מאושר״"
     },
     {
-      "at": "2026-11-22T12:23:24.473Z",
+      "at": "2026-11-22T15:16:15.176Z",
       "candidate": "cand-001",
       "actor": "ai",
       "type": "task",
       "summary": "נוספה משימה: להתקשר לדנה בהגעה לסיור"
     },
     {
-      "at": "2026-11-22T12:23:24.473Z",
+      "at": "2026-11-22T15:16:15.176Z",
       "candidate": "cand-001",
       "actor": "ai",
       "type": "task",
       "summary": "נוספה משימה: להכין שאלות לסיור (חשבונות, ועד בית, מצב הדירה)"
     },
     {
-      "at": "2026-11-22T12:23:24.480Z",
+      "at": "2026-11-22T15:16:15.181Z",
       "candidate": "cand-002",
       "actor": "system",
       "type": "message",
       "summary": "התקבלה הודעה (email) מ-יוסי כהן <yossi.cohen@example.com>"
     },
     {
-      "at": "2026-11-22T12:23:24.481Z",
+      "at": "2026-11-22T15:16:15.183Z",
       "candidate": "cand-002",
       "actor": "ai",
       "type": "analysis",
       "summary": "יוסי שלח טיוטת חוזה לדירה בבן גוריון 105: שכר דירה 3,400 ש״ח, פיקדון של חודשיים, ועד בית 150 ש״ח לחודש וארנונה על השוכר. הוא מבקש תשובה עד יום חמישי."
     },
     {
-      "at": "2026-11-22T12:23:24.482Z",
+      "at": "2026-11-22T15:16:15.184Z",
       "candidate": "cand-002",
       "actor": "ai",
-      "type": "proposal",
-      "summary": "הצעת AI ממתינה לאישור: שינוי סטטוס ל״התקבל חוזה״"
+      "type": "status_change",
+      "summary": "הסטטוס שונה מ״במשא ומתן״ ל״התקבל חוזה״"
     },
     {
-      "at": "2026-11-22T12:23:24.483Z",
+      "at": "2026-11-22T15:16:15.185Z",
       "candidate": "cand-002",
       "actor": "ai",
       "type": "task",
       "summary": "נוספה משימה: לעבור על טיוטת החוזה"
     },
     {
-      "at": "2026-11-22T12:23:24.483Z",
+      "at": "2026-11-22T15:16:15.185Z",
       "candidate": "cand-002",
       "actor": "ai",
       "type": "task",
