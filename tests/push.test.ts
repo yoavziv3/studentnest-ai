@@ -53,3 +53,20 @@ describe("push ingestion (Mac agent webhook path)", () => {
     expect(await prisma.message.count({ where: { provider: "mac_whatsapp" } })).toBe(2);
   });
 });
+
+describe("auto-approval from CRM contacts", () => {
+  it("approves chats whose phone or name matches a landlord contact the user entered", async () => {
+    const { autoApproveChats } = await import("@/lib/ingestion/agent-auth");
+    const conn = await prisma.connection.findUniqueOrThrow({ where: { userId_provider: { userId: USER, provider: "mac_whatsapp" } } });
+    const n = await autoApproveChats(USER, conn.id, [
+      { externalChatId: "972525550002@s.whatsapp.net", title: "יוסי", counterpartPhone: "+972525550002" }, // phone match → cand-002
+      { externalChatId: "555@lid", title: "מיכל אברהם", counterpartPhone: null },                       // name match (lid chat) → cand-003
+      { externalChatId: "777@s.whatsapp.net", title: "מישהו אחר", counterpartPhone: "+972777" },        // no match
+    ]);
+    expect(n).toBe(2);
+    const rows = await prisma.chatAllowlist.findMany({ where: { connectionId: conn.id } });
+    expect(rows.find((r) => r.externalChatId === "972525550002@s.whatsapp.net")?.candidateId).toBe("cand-002");
+    expect(rows.find((r) => r.externalChatId === "555@lid")?.candidateId).toBe("cand-003");
+    expect(rows.find((r) => r.externalChatId === "777@s.whatsapp.net")).toBeUndefined();
+  });
+});

@@ -7,7 +7,8 @@
  *   node agent.mjs list [filter]   list chats (id, name, last message date) to pick the ones to approve
  *   node agent.mjs once            one sync pass
  *   node agent.mjs run             loop forever (used by launchd)
- * Config: mac-agent/config.json (copy config.example.json). State: mac-agent/state.json
+ * Chats are resolved automatically from the landlord contacts you entered on the site (by phone, then by
+ * exact contact name) plus any jids listed in config.json. Config: mac-agent/config.json. State: state.json
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -47,12 +48,36 @@ function listChats(filter) {
   console.log("\nPut the jid values of the chats you approve into config.json → chats[]. Nothing else is ever read.");
 }
 
+async function fetchSiteContacts(cfg) {
+  const res = await fetch(new URL("/api/agent/contacts", cfg.siteUrl), { headers: { Authorization: `Bearer ${cfg.apiKey}` } });
+  if (!res.ok) throw new Error(`contacts endpoint responded ${res.status}`);
+  return res.json(); // { contacts: [{phone, name, candidateId, address}], approvedChatIds: [] }
+}
+
+/** Resolve the chats to read: site landlord contacts (by phone, then by exact name) + explicit config chats. */
+function resolveSessions(cfg, site) {
+  const phoneJids = site.contacts.filter((c) => c.phone).map((c) => `${c.phone.replace(/^\+/, "")}@s.whatsapp.net`);
+  const names = site.contacts.map((c) => c.name).filter(Boolean);
+  const explicit = [...(cfg.chats ?? []).map((c) => (typeof c === "string" ? c : c.jid)), ...(site.approvedChatIds ?? [])].filter(Boolean);
+  const wanted = [...new Set([...phoneJids, ...explicit])];
+  const byJid = wanted.length ? sql(`SELECT Z_PK pk, ZCONTACTJID jid, ZPARTNERNAME name FROM ZWACHATSESSION WHERE ZREMOVED = 0 AND ZCONTACTJID IN (${wanted.map(esc).join(",")})`) : [];
+  const byName = names.length ? sql(`SELECT Z_PK pk, ZCONTACTJID jid, ZPARTNERNAME name FROM ZWACHATSESSION WHERE ZREMOVED = 0 AND ZSESSIONTYPE = 0 AND ZPARTNERNAME IN (${names.map(esc).join(",")})`) : [];
+  const sessions = new Map();
+  for (const s of [...byJid, ...byName]) if (s.jid) sessions.set(s.jid, s);
+  // attach the matching site contact (gives a phone for @lid chats matched by name)
+  for (const s of sessions.values()) {
+    const contact = site.contacts.find((c) => (c.phone && s.jid.startsWith(c.phone.replace(/^\+/, "") + "@")) || c.name === s.name);
+    s.phone = phoneFromJid(s.jid) ?? contact?.phone ?? null;
+    s.address = contact?.address ?? null;
+  }
+  return { sessions: [...sessions.values()], contactsTotal: site.contacts.length };
+}
+
 async function syncOnce(cfg, state) {
-  const jids = cfg.chats.map((c) => (typeof c === "string" ? c : c.jid)).filter(Boolean);
-  const sessions = jids.length ? sql(`SELECT Z_PK pk, ZCONTACTJID jid, ZPARTNERNAME name FROM ZWACHATSESSION WHERE ZCONTACTJID IN (${jids.map(esc).join(",")})`) : [];
-  if (jids.length && sessions.length === 0) log("warning: none of the configured jids exist in the database");
-  if (jids.length === 0) log("no chats configured; sending heartbeat only");
-  const chats = sessions.map((s) => ({ externalChatId: s.jid, title: s.name || s.jid, counterpartPhone: phoneFromJid(s.jid) }));
+  const site = await fetchSiteContacts(cfg);
+  const { sessions, contactsTotal } = resolveSessions(cfg, site);
+  const chats = sessions.map((s) => ({ externalChatId: s.jid, title: s.name || s.jid, counterpartPhone: s.phone }));
+  if (sessions.length === 0) log(`site has ${contactsTotal} landlord contacts; none found in WhatsApp yet — sending heartbeat only`);
   const sinceSec = Math.floor(Date.now() / 1000) - (cfg.historyDays ?? 30) * 86400 - CORE_DATA_EPOCH;
   const messages = [];
   for (const s of sessions) {
@@ -64,7 +89,7 @@ async function syncOnce(cfg, state) {
       messages.push({
         externalChatId: s.jid,
         chatTitle: s.name || s.jid,
-        counterpartPhone: phoneFromJid(s.jid),
+        counterpartPhone: s.phone,
         externalId: r.stanza || `pk-${r.pk}`,
         direction: r.fromMe ? "outbound" : "inbound",
         senderLabel: r.fromMe ? "אני" : r.pushName || s.name || s.jid,
@@ -88,7 +113,8 @@ async function syncOnce(cfg, state) {
   for (const m of messages) state.lastPk[m.externalChatId] = Math.max(state.lastPk[m.externalChatId] ?? 0, m._pk);
   state.lastSyncAt = new Date().toISOString();
   fs.writeFileSync(STATE_PATH, JSON.stringify(state, null, 2));
-  log(`sent ${messages.length} messages from ${sessions.length} chats → accepted ${result.outputCount ?? "?"}, duplicates ${result.skippedCount ?? "?"}${result.notAllowlisted?.length ? `, NOT approved on site: ${result.notAllowlisted.join(", ")}` : ""}`);
+  if (sessions.length) log(`chats: ${sessions.map((s) => `${s.name ?? s.jid}${s.address ? ` → ${s.address}` : ""}`).join(" | ")}`);
+  log(`sent ${messages.length} messages from ${sessions.length} chats → accepted ${result.outputCount ?? "?"}, duplicates ${result.skippedCount ?? "?"}${result.autoApproved ? `, auto-approved ${result.autoApproved}` : ""}${result.notAllowlisted?.length ? `, awaiting approval on site: ${result.notAllowlisted.join(", ")}` : ""}`);
 }
 
 async function main() {

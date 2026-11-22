@@ -21,20 +21,21 @@ no phone number, so map them to an apartment explicitly on the Settings page.
 ## Setup (≈5 minutes)
 1. Install WhatsApp for Mac from the App Store, sign in (QR), and let it finish syncing. Tick "open at login".
 2. On the site: **הגדרות וחיבורים → וואטסאפ דרך סוכן במק → יצירת מפתח לסוכן**. Copy the key (shown once).
-3. In the project folder:
-   ```bash
-   node mac-agent/agent.mjs list דנה        # find the chat id (jid) of a landlord; filter is optional
-   cp mac-agent/config.example.json mac-agent/config.json
-   ```
-   Edit `config.json`: `siteUrl`, `apiKey`, and the `chats` array with the jids you approve.
+3. In the project folder: `cp mac-agent/config.example.json mac-agent/config.json` and fill `siteUrl` + `apiKey`.
+   **You do not need to list chats.** Every cycle the agent calls `GET /api/agent/contacts`, takes the landlord
+   contacts you entered on the site (phone, name), and finds the matching WhatsApp chats itself: by phone
+   (`<E.164 without +>@s.whatsapp.net`), then by exact contact name (covers `@lid` chats without a phone).
+   Chats matched this way are approved automatically on the site and mapped to that apartment, because you
+   entered the contact yourself. The optional `chats` array adds explicit jids (`node mac-agent/agent.mjs list`
+   shows them); those still need approval on the Settings page.
 4. Test once, then install as a background LaunchAgent:
    ```bash
    node mac-agent/agent.mjs once
    mac-agent/install.sh
    ```
-5. Back on the site, the card shows the agent's last report and the chats it discovered. Approve each
-   chat (consent is enforced server-side too: messages from unapproved chats are dropped and reported
-   back to the agent as `notAllowlisted`).
+5. Back on the site, the card shows the agent's last report, the auto-approved chats (mapped to apartments)
+   and any discovered chats still awaiting approval. Messages from unapproved chats are dropped and reported
+   back to the agent as `notAllowlisted`.
 
 Logs: `mac-agent/agent.log`. Stop: `launchctl unload ~/Library/LaunchAgents/ai.studentnest.mac-agent.plist`.
 Rotate the key any time from the Settings page (the old one stops working immediately).
@@ -44,6 +45,9 @@ Rotate the key any time from the Settings page (the old one stops working immedi
 - The agent config/state/log are git-ignored. Only configured chats are ever read from the database.
 - The site processes only chats approved in its own allowlist; the agent's list is not trusted alone.
 - The endpoint validates the payload with Zod and runs the normal pipeline (dedupe, linking, AI, rules, audit).
+
+## Contacts endpoint (`GET /api/agent/contacts`)
+Same bearer key. Returns `{ contacts: [{phone, name, candidateId, address}], approvedChatIds: [] }`.
 
 ## Webhook contract (`POST /api/ingest/webhook`)
 Header `Authorization: Bearer sna_…`. Body: `{ agent, host?, chats: [{externalChatId, title, counterpartPhone?}],
