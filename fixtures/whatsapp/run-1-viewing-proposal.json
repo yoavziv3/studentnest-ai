@@ -1,0 +1,27 @@
+{
+  "provider": "whatsapp",
+  "description": "Run 1 — landlord proposes a viewing time (should become VIEWING_PROPOSED, not confirmed)",
+  "chats": [
+    {
+      "externalChatId": "wa-chat-dana-levi",
+      "title": "דנה לוי",
+      "counterpartPhone": "+972505550001",
+      "messages": [
+        {
+          "externalId": "wa-msg-1001",
+          "direction": "outbound",
+          "senderLabel": "אני",
+          "body": "היי דנה, ראיתי את המודעה לדירה ברחוב רגר 12. היא עדיין זמינה? אשמח לבוא לראות.",
+          "sentAt": "2026-11-20T09:12:00+02:00"
+        },
+        {
+          "externalId": "wa-msg-1002",
+          "direction": "inbound",
+          "senderLabel": "דנה לוי",
+          "body": "היי! כן, הדירה עדיין זמינה. אפשר לבוא לסיור ביום שלישי הקרוב ב-17:00? השכירות 3,200 ש״ח ויש פיקדון של חודש.",
+          "sentAt": "2026-11-20T10:03:00+02:00"
+        }
+      ]
+    }
+  ]
+}

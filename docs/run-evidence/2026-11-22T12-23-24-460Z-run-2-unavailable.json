@@ -1,0 +1,254 @@
+{
+  "date": "2026-11-22T12:23:24.460Z",
+  "timezone": "Asia/Jerusalem",
+  "input": {
+    "file": "fixtures/whatsapp/run-2-unavailable.json",
+    "description": "Run 2 — landlord says the apartment is already rented (high-impact: requires approval)",
+    "messages": [
+      {
+        "chat": "wa-chat-michal-avraham",
+        "externalId": "wa-msg-2001",
+        "direction": "inbound",
+        "senderLabel": "מיכל אברהם",
+        "body": "שלום, מצטערת על העיכוב בתשובה. הדירה בפלמ״ח 7 כבר הושכרה אתמול. בהצלחה בחיפוש!",
+        "sentAt": "2026-11-21T14:40:00+02:00"
+      }
+    ]
+  },
+  "aiMode": "mock",
+  "model": "MOCK-recorded-fixture",
+  "summary": {
+    "runId": "cmwrt5nol000ru08gdp420ng7",
+    "provider": "mock_whatsapp",
+    "mode": "mock",
+    "inputCount": 1,
+    "outputCount": 1,
+    "skippedCount": 0,
+    "failures": [],
+    "latencyMs": 5,
+    "health": {
+      "ok": true,
+      "state": "demo",
+      "note": "MOCK — 1 קובצי דוגמה"
+    },
+    "log": [
+      {
+        "t": "2026-11-22T12:23:24.453Z",
+        "step": "start",
+        "detail": "provider=mock_whatsapp mode=mock trigger=demo allowlisted=3"
+      },
+      {
+        "t": "2026-11-22T12:23:24.453Z",
+        "step": "fetch",
+        "detail": "received 1 messages; health=demo (MOCK — 1 קובצי דוגמה)"
+      },
+      {
+        "t": "2026-11-22T12:23:24.454Z",
+        "step": "link",
+        "detail": "conversation wa-chat-michal-avraham -> cand-003 (matched contact +972545550003)",
+        "messageId": "wa-msg-2001"
+      },
+      {
+        "t": "2026-11-22T12:23:24.456Z",
+        "step": "analyze",
+        "detail": "mode=mock model=MOCK-recorded-fixture validated=true latency=0ms",
+        "messageId": "wa-msg-2001"
+      },
+      {
+        "t": "2026-11-22T12:23:24.457Z",
+        "step": "propose",
+        "detail": "status: שינוי בעל השפעה גבוהה (הדירה לא זמינה) — נדרש אישור לפני עדכון הסטטוס.",
+        "messageId": "wa-msg-2001"
+      },
+      {
+        "t": "2026-11-22T12:23:24.458Z",
+        "step": "task",
+        "detail": "created: לסמן את הדירה כלא זמינה ולהסיר ממעקב",
+        "messageId": "wa-msg-2001"
+      },
+      {
+        "t": "2026-11-22T12:23:24.459Z",
+        "step": "end",
+        "detail": "output=1 skipped=0 failures=0 latency=5ms"
+      }
+    ]
+  },
+  "analyses": [
+    {
+      "messageExternalId": "wa-msg-2001",
+      "mode": "mock",
+      "model": "MOCK-recorded-fixture",
+      "prompt": "crm-extract-v1.2",
+      "validated": true,
+      "latencyMs": 0,
+      "inputTokens": null,
+      "outputTokens": null,
+      "output": {
+        "summary_he": "מיכל הודיעה שהדירה בפלמ״ח 7 כבר הושכרה אתמול ואינה זמינה עוד.",
+        "detected_intent": "UNAVAILABLE",
+        "proposed_status": "UNAVAILABLE",
+        "facts": [
+          {
+            "field": "availability",
+            "value": "unavailable",
+            "evidence_quote": "הדירה בפלמ״ח 7 כבר הושכרה אתמול"
+          }
+        ],
+        "next_actions": [
+          {
+            "title_he": "לסמן את הדירה כלא זמינה ולהסיר ממעקב",
+            "due_at": null
+          }
+        ],
+        "confidence": 0.95,
+        "needs_human_review": true,
+        "review_reason_he": "שינוי בעל השפעה גבוהה (הדירה לא זמינה) — נדרש אישור לפני עדכון הסטטוס.",
+        "candidate_id": "cand-003",
+        "source": "whatsapp",
+        "message_external_id": "wa-msg-2001"
+      },
+      "errors": null,
+      "proposals": [
+        {
+          "kind": "status",
+          "state": "pending",
+          "reason": "שינוי בעל השפעה גבוהה (הדירה לא זמינה) — נדרש אישור לפני עדכון הסטטוס.",
+          "payload": {
+            "kind": "status",
+            "from": "WAITING_RESPONSE",
+            "to": "UNAVAILABLE",
+            "summary_he": "שינוי סטטוס ל״לא זמין״"
+          }
+        }
+      ]
+    }
+  ],
+  "diff": [
+    {
+      "candidate": "cand-003",
+      "before": {
+        "address": "הפלמ״ח 7",
+        "status": "WAITING_RESPONSE",
+        "viewingAt": null,
+        "viewingConfirmed": false,
+        "tasks": 0,
+        "pendingProposals": 0
+      },
+      "after": {
+        "address": "הפלמ״ח 7",
+        "status": "WAITING_RESPONSE",
+        "viewingAt": null,
+        "viewingConfirmed": false,
+        "tasks": 1,
+        "pendingProposals": 1
+      }
+    }
+  ],
+  "auditEvents": [
+    {
+      "at": "2026-11-22T12:23:24.162Z",
+      "candidate": "cand-001",
+      "actor": "user",
+      "type": "candidate",
+      "summary": "הדירה נוספה למעקב"
+    },
+    {
+      "at": "2026-11-22T12:23:24.164Z",
+      "candidate": "cand-002",
+      "actor": "user",
+      "type": "candidate",
+      "summary": "הדירה נוספה למעקב"
+    },
+    {
+      "at": "2026-11-22T12:23:24.166Z",
+      "candidate": "cand-003",
+      "actor": "user",
+      "type": "candidate",
+      "summary": "הדירה נוספה למעקב"
+    },
+    {
+      "at": "2026-11-22T12:23:24.168Z",
+      "candidate": "cand-004",
+      "actor": "user",
+      "type": "candidate",
+      "summary": "הדירה נוספה למעקב"
+    },
+    {
+      "at": "2026-11-22T12:23:24.170Z",
+      "candidate": "cand-005",
+      "actor": "user",
+      "type": "candidate",
+      "summary": "הדירה נוספה למעקב"
+    },
+    {
+      "at": "2026-11-22T12:23:24.442Z",
+      "candidate": "cand-001",
+      "actor": "system",
+      "type": "message",
+      "summary": "נשלחה הודעה (whatsapp) מ-אני"
+    },
+    {
+      "at": "2026-11-22T12:23:24.444Z",
+      "candidate": "cand-001",
+      "actor": "system",
+      "type": "message",
+      "summary": "התקבלה הודעה (whatsapp) מ-דנה לוי"
+    },
+    {
+      "at": "2026-11-22T12:23:24.447Z",
+      "candidate": "cand-001",
+      "actor": "ai",
+      "type": "analysis",
+      "summary": "דנה אישרה שהדירה ברגר 12 עדיין זמינה והציעה סיור ביום שלישי ב-17:00. היא ציינה שכר דירה של 3,200 ש״ח ופיקדון של חודש."
+    },
+    {
+      "at": "2026-11-22T12:23:24.448Z",
+      "candidate": "cand-001",
+      "actor": "ai",
+      "type": "status_change",
+      "summary": "הסטטוס שונה מ״נוצר קשר״ ל״הוצע סיור״"
+    },
+    {
+      "at": "2026-11-22T12:23:24.449Z",
+      "candidate": "cand-001",
+      "actor": "ai",
+      "type": "field_change",
+      "summary": "נרשם מועד סיור מוצע (טרם אושר): 2026-11-24T17:00:00+02:00"
+    },
+    {
+      "at": "2026-11-22T12:23:24.450Z",
+      "candidate": "cand-001",
+      "actor": "ai",
+      "type": "task",
+      "summary": "נוספה משימה: לאשר לדנה את מועד הסיור (יום שלישי 17:00)"
+    },
+    {
+      "at": "2026-11-22T12:23:24.455Z",
+      "candidate": "cand-003",
+      "actor": "system",
+      "type": "message",
+      "summary": "התקבלה הודעה (whatsapp) מ-מיכל אברהם"
+    },
+    {
+      "at": "2026-11-22T12:23:24.456Z",
+      "candidate": "cand-003",
+      "actor": "ai",
+      "type": "analysis",
+      "summary": "מיכל הודיעה שהדירה בפלמ״ח 7 כבר הושכרה אתמול ואינה זמינה עוד."
+    },
+    {
+      "at": "2026-11-22T12:23:24.457Z",
+      "candidate": "cand-003",
+      "actor": "ai",
+      "type": "proposal",
+      "summary": "הצעת AI ממתינה לאישור: שינוי סטטוס ל״לא זמין״"
+    },
+    {
+      "at": "2026-11-22T12:23:24.458Z",
+      "candidate": "cand-003",
+      "actor": "ai",
+      "type": "task",
+      "summary": "נוספה משימה: לסמן את הדירה כלא זמינה ולהסיר ממעקב"
+    }
+  ]
+}

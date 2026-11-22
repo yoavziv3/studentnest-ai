@@ -1,0 +1,140 @@
+import { Settings, MessageCircle, Mail, Bot, ShieldCheck, Bell, Link2, Activity, Sparkles, FlaskConical } from "lucide-react";
+import { requireUser } from "@/lib/auth";
+import { prisma, parseJson } from "@/lib/db";
+import { PageHeader } from "@/components/layout/page-header";
+import { ModeBadge } from "@/components/layout/mode-badge";
+import { Card, CardHeader, CardBody, Badge } from "@/components/ui";
+import { AllowlistEditor, CirclesKeyForm, DisconnectButton, MarkReadButton, ReviewQueue, SyncControls } from "@/components/crm/settings-panels";
+import { INSTINCT_STATUS } from "@/lib/integrations/instinct";
+import { GmailProvider } from "@/lib/integrations/gmail";
+import { aiMode, aiModel } from "@/lib/ai/analyze";
+import { fmtDate, relativeHe } from "@/lib/utils";
+
+const PROVIDER_META: Record<string, { title: string; desc: string; icon: React.ReactNode }> = {
+  mock_whatsapp: { title: "וואטסאפ — דמו (קבצי דוגמה)", desc: "מדמה קליטת הודעות מקבצים ב-fixtures/whatsapp. אין חיבור לחשבון אמיתי.", icon: <FlaskConical size={20} /> },
+  mock_gmail: { title: "Gmail — דמו (קבצי דוגמה)", desc: "מדמה קליטת מיילים מקבצים ב-fixtures/gmail. אין חיבור לחשבון אמיתי.", icon: <FlaskConical size={20} /> },
+  circles: { title: "וואטסאפ דרך Circles", desc: "חיבור ישיר ל-API של Circles עם מפתח אישי. קריאה בלבד; נקראות רק שיחות שאישרתם.", icon: <MessageCircle size={20} /> },
+  gmail: { title: "Gmail (OAuth)", desc: "חיבור רשמי ל-Gmail בהרשאת קריאה בלבד (gmail.readonly). נקראים רק מיילים מכתובות שאישרתם.", icon: <Mail size={20} /> },
+};
+
+export default async function SettingsPage() {
+  const user = await requireUser();
+  const [connections, candidates, review, notifications, runs] = await Promise.all([
+    prisma.connection.findMany({ where: { userId: user.id }, include: { allowlist: { orderBy: { createdAt: "asc" } } }, orderBy: { provider: "asc" } }),
+    prisma.candidate.findMany({ where: { userId: user.id, archivedAt: null }, include: { apartment: true } }),
+    prisma.conversation.findMany({ where: { candidateId: null, needsReview: true }, include: { messages: { orderBy: { sentAt: "desc" }, take: 1 } } }),
+    prisma.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 20 }),
+    prisma.ingestionRun.findMany({ where: { userId: user.id }, orderBy: { startedAt: "desc" }, take: 8 }),
+  ]);
+  const candOpts = candidates.map((c) => ({ id: c.id, label: c.apartment.address }));
+  const order = ["mock_whatsapp", "circles", "mock_gmail", "gmail"];
+  const sorted = [...connections].sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="הגדרות וחיבורים" subtitle="חיבורים לספקי הודעות, הרשאות לכל שיחה, והתראות" icon={<Settings size={26} />} />
+
+      <Card className="fade-up">
+        <CardHeader icon={<ShieldCheck size={20} />} title="איך זה עובד — פרטיות והרשאות" />
+        <CardBody className="text-sm text-ink-700 grid gap-2 md:grid-cols-2">
+          <p>• <b>הסכמה לכל שיחה בנפרד:</b> המערכת קוראת רק שיחות/כתובות שסימנתם במפורש. מספר טלפון של בעל דירה אינו הרשאה לקרוא את השיחה איתו.</p>
+          <p>• <b>קריאה בלבד:</b> בגרסה זו המערכת לעולם לא שולחת הודעות — גם אם הספק מאפשר זאת.</p>
+          <p>• <b>סודות בצד השרת:</b> מפתחות API ואסימוני OAuth נשמרים מוצפנים בשרת ואינם נשלחים לדפדפן.</p>
+          <p>• <b>AI מציע, אתם מאשרים:</b> שינויים לא ודאיים או משמעותיים (אישור סיור, חוזה, דירה לא זמינה) ממתינים לאישורכם עם ההודעה המקורית.</p>
+          <p>• <b>ניתוק ומחיקה:</b> אפשר לנתק כל חיבור ולמחוק את ההודעות שיובאו ממנו.</p>
+          <p>• <b>מצב AI:</b> {aiMode() === "live" ? <Badge tone="green"><Sparkles size={11} /> חי — {aiModel()}</Badge> : <Badge tone="amber"><FlaskConical size={11} /> MOCK — אין מפתח ANTHROPIC_API_KEY; נעשה שימוש בהקלטות דטרמיניסטיות</Badge>}</p>
+        </CardBody>
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {sorted.map((c) => {
+          const meta = PROVIDER_META[c.provider];
+          const isMock = c.provider.startsWith("mock");
+          const health = parseJson<{ chats?: { externalChatId: string; title: string; access?: string }[]; note?: string }>(c.health, {});
+          const gmailConfigured = GmailProvider.isConfigured();
+          const canSync = isMock || (c.provider === "circles" && Boolean(c.secretRef || process.env.CIRCLES_API_KEY)) || (c.provider === "gmail" && gmailConfigured && Boolean(c.secretRef));
+          const state = c.provider === "gmail" && !gmailConfigured ? "needs_setup" : c.provider === "circles" && !c.secretRef && !process.env.CIRCLES_API_KEY ? "disconnected" : c.state;
+          return (
+            <Card key={c.id} className="fade-up">
+              <CardHeader icon={meta.icon} title={<span className="flex items-center gap-2">{meta.title} <ModeBadge state={state} /></span>} subtitle={meta.desc} action={isMock || c.secretRef ? <DisconnectButton connectionId={c.id} isMock={isMock} /> : undefined} />
+              <CardBody className="space-y-4">
+                {c.lastError && <p className="rounded-xl bg-red-50 border border-red-100 px-3 py-2 text-sm text-red-700">{c.lastError}</p>}
+                {c.provider === "circles" && (
+                  <div className="space-y-2 text-sm">
+                    <CirclesKeyForm hasKey={Boolean(c.secretRef)} />
+                    <details className="text-xs text-ink-500">
+                      <summary className="cursor-pointer text-forest-700">הוראות חיבור (5 צעדים)</summary>
+                      <ol className="list-decimal pr-5 mt-1 space-y-1">
+                        <li>פתחו חשבון ב-Circles וקשרו את מספר הוואטסאפ שלכם (כמו WhatsApp Web, מכשיר מקושר).</li>
+                        <li>בעמוד <b>Chats</b> ב-Circles: הגדירו את השיחות עם בעלי הדירות כ-<b>read only</b> והסתירו (hide) את כל השאר. ברירת המחדל של Circles היא קריאה ושליחה — שנו אותה לפני החיבור.</li>
+                        <li>בעמוד <b>Agents</b> לחצו <b>New token</b> והעתיקו את המפתח (מוצג פעם אחת).</li>
+                        <li>הדביקו את המפתח כאן. הוא נשמר מוצפן בשרת ונבדק מול <span className="ltr">GET /api/v1/agent/allowed_chats</span>.</li>
+                        <li>טענו את רשימת השיחות ואשרו רק את אלה שרלוונטיות. הסנכרון הוא בתשאול (polling) — ל-Circles אין webhooks מתועדים.</li>
+                      </ol>
+                    </details>
+                  </div>
+                )}
+                {c.provider === "gmail" && (
+                  <div className="text-sm text-ink-700 rounded-xl bg-ivory-100 p-3 space-y-1">
+                    <p>{gmailConfigured ? "פרטי לקוח OAuth מוגדרים. השלמת ההתחברות דורשת אישור Google בחלון נפרד (זרימת OAuth מתועדת ב-docs/INTEGRATIONS.md)." : "דורש הגדרה: יש להגדיר GOOGLE_CLIENT_ID ו-GOOGLE_CLIENT_SECRET בקובץ .env (Google Cloud Console → OAuth client, scope gmail.readonly)."}</p>
+                    <p className="text-xs text-ink-500">עד אז, השתמשו בחיבור הדמו של Gmail. זיהוי מיילים חדשים: תשאול מתוזמן לפי כתובות מאושרות; חלופת push (users.watch + Pub/Sub) מתועדת.</p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-sm font-medium mb-2 flex items-center gap-1.5"><ShieldCheck size={15} className="text-forest-700" /> שיחות מאושרות לקריאה ({c.allowlist.filter((a) => a.enabled).length})</p>
+                  <AllowlistEditor connectionId={c.id} items={c.allowlist.map((a) => ({ id: a.id, externalChatId: a.externalChatId, label: a.label, enabled: a.enabled, candidateId: a.candidateId }))} candidates={candOpts} discovered={health.chats ?? []} />
+                </div>
+                <SyncControls connectionId={c.id} isMock={isMock} canSync={canSync} lastSyncedAt={c.lastSyncedAt?.toISOString() ?? null} />
+              </CardBody>
+            </Card>
+          );
+        })}
+
+        <Card className="fade-up">
+          <CardHeader icon={<Bot size={20} />} title={<span className="flex items-center gap-2">Instinct (עוזר וואטסאפ) <ModeBadge state="unsupported" /></span>} subtitle="סנכרון CRM אוטומטי דרך Instinct אינו נתמך" />
+          <CardBody className="text-sm text-ink-700 space-y-2">
+            <p>{INSTINCT_STATUS.reasonHe}</p>
+            <p className="text-xs text-ink-500">נבדק ב-{INSTINCT_STATUS.checkedAt} מול: {INSTINCT_STATUS.sources.map((s) => <a key={s} href={s} target="_blank" rel="noreferrer" className="ltr text-forest-700 block">{s}</a>)}</p>
+          </CardBody>
+        </Card>
+      </div>
+
+      <Card id="review" className="fade-up">
+        <CardHeader icon={<Link2 size={20} />} title="שיחות שממתינות לשיוך" subtitle="הודעות שנקלטו אך לא ניתן היה לשייך בוודאות לדירה. שום דירה לא עודכנה בעקבותיהן." />
+        <CardBody><ReviewQueue conversations={review.map((r) => ({ id: r.id, title: r.title, provider: r.provider, counterpart: r.counterpartPhone ?? r.counterpartEmail, lastBody: r.messages[0]?.body ?? null, lastAt: r.messages[0]?.sentAt.toISOString() ?? null }))} candidates={candOpts} /></CardBody>
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card id="notifications" className="fade-up">
+          <CardHeader icon={<Bell size={20} />} title="התראות" action={<MarkReadButton />} />
+          <CardBody>
+            {notifications.length === 0 ? <p className="text-sm text-ink-500">אין התראות</p> : (
+              <ul className="divide-y divide-ivory-200">
+                {notifications.map((n) => (
+                  <li key={n.id} className="py-2 text-sm flex gap-2">
+                    <span className={`mt-2 h-2 w-2 shrink-0 rounded-full ${n.readAt ? "bg-ivory-300" : "bg-amber-500"}`} />
+                    <div className="min-w-0"><p className="font-medium">{n.title}</p>{n.body && <p className="text-xs text-ink-500">{n.body}</p>}<p className="text-xs text-ink-300">{relativeHe(n.createdAt)}</p></div>
+                    {n.href && <a href={n.href} className="mr-auto text-xs text-forest-700 self-center">פתיחה</a>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardBody>
+        </Card>
+        <Card className="fade-up">
+          <CardHeader icon={<Activity size={20} />} title="ריצות קליטה אחרונות" subtitle="כל ריצה נרשמת עם מונים, זמן ושגיאות" />
+          <CardBody>
+            {runs.length === 0 ? <p className="text-sm text-ink-500">עדיין לא בוצעו ריצות</p> : (
+              <table className="w-full text-xs">
+                <thead className="text-ink-500"><tr><th className="text-right py-1 font-medium">זמן</th><th className="text-right font-medium">ספק</th><th className="text-right font-medium">מצב</th><th className="text-right font-medium">קלט</th><th className="text-right font-medium">נקלטו</th><th className="text-right font-medium">דולגו</th><th className="text-right font-medium">שגיאות</th><th className="text-right font-medium">משך</th></tr></thead>
+                <tbody className="divide-y divide-ivory-200">
+                  {runs.map((r) => <tr key={r.id}><td className="py-1.5">{fmtDate(r.startedAt)}</td><td className="ltr">{r.provider}</td><td><Badge tone={r.mode === "live" ? "green" : "amber"}>{r.mode === "live" ? "חי" : "MOCK"}</Badge></td><td className="ltr">{r.inputCount}</td><td className="ltr">{r.outputCount}</td><td className="ltr">{r.skippedCount}</td><td className="ltr">{parseJson<unknown[]>(r.failures, []).length}</td><td className="ltr">{r.latencyMs ?? "—"} ms</td></tr>)}
+                </tbody>
+              </table>
+            )}
+          </CardBody>
+        </Card>
+      </div>
+    </div>
+  );
+}

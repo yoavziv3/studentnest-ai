@@ -1,0 +1,256 @@
+// StudentNest AI - local persistence (SQLite). Migration path to Supabase/Postgres: docs/ARCHITECTURE.md
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  candidates    Candidate[]
+  connections   Connection[]
+  sessions      Session[]
+  notifications Notification[]
+  ingestionRuns IngestionRun[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+/// Global apartment record (may be shared by many users' candidates)
+model Apartment {
+  id            String   @id @default(cuid())
+  address       String
+  neighborhood  String?
+  city          String   @default("באר שבע")
+  monthlyRent   Int?
+  roomCount     Float?
+  sqm           Int?
+  furnished     Boolean  @default(false)
+  listingSource String?
+  listingUrl    String?
+  description   String?
+  imageUrl      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  candidates Candidate[]
+}
+
+/// Per-user pipeline entry (user_apartment_candidates)
+model Candidate {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  apartmentId   String
+  apartment     Apartment @relation(fields: [apartmentId], references: [id])
+  status        String   @default("SAVED")
+  notes         String?
+  viewingAt     DateTime?
+  viewingConfirmed Boolean @default(false)
+  archivedAt    DateTime?
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  contacts      LandlordContact[]
+  conversations Conversation[]
+  tasks         Task[]
+  auditEvents   AuditEvent[]
+  analyses      AnalysisRun[]
+  proposals     Proposal[]
+
+  @@unique([userId, apartmentId])
+  @@index([userId, status])
+}
+
+model LandlordContact {
+  id          String   @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  name        String
+  phoneE164   String?
+  email       String?
+  role        String   @default("landlord")
+  createdAt   DateTime @default(now())
+
+  @@index([phoneE164])
+  @@index([email])
+}
+
+/// Provider connection (mock / circles / gmail). Secrets are referenced, never stored in plaintext.
+model Connection {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider        String   // mock_whatsapp | circles | gmail | mock_gmail | instinct
+  state           String   @default("disconnected") // connected | needs_setup | permission_denied | offline | disconnected | demo
+  secretRef       String?  // encrypted blob reference (see lib/integrations/secrets.ts)
+  lastSyncCursor  String?
+  lastSyncedAt    DateTime?
+  lastError       String?
+  health          String?  // JSON
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  allowlist ChatAllowlist[]
+
+  @@unique([userId, provider])
+}
+
+/// Explicit per-chat consent. Nothing is ingested unless the chat is allowlisted.
+model ChatAllowlist {
+  id           String   @id @default(cuid())
+  connectionId String
+  connection   Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  externalChatId String
+  label        String
+  candidateId  String?  // explicit mapping chosen by the user (optional)
+  enabled      Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  @@unique([connectionId, externalChatId])
+}
+
+model Conversation {
+  id             String   @id @default(cuid())
+  candidateId    String?
+  candidate      Candidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+  provider       String
+  externalChatId String
+  title          String
+  counterpartPhone String?
+  counterpartEmail String?
+  needsReview    Boolean  @default(false) // ambiguous mapping
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  messages Message[]
+
+  @@unique([provider, externalChatId])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  provider       String
+  externalId     String
+  direction      String   // inbound | outbound
+  senderLabel    String
+  body           String
+  sentAt         DateTime
+  ingestedAt     DateTime @default(now())
+  ingestionRunId String?
+
+  analyses AnalysisRun[]
+
+  @@unique([provider, externalId])
+}
+
+/// One AI (or MOCK) extraction per message.
+model AnalysisRun {
+  id             String   @id @default(cuid())
+  messageId      String
+  message        Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  candidateId    String?
+  candidate      Candidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+  mode           String   // live | mock
+  modelVersion   String
+  promptVersion  String
+  rawOutput      String   // JSON text as returned
+  validated      Boolean
+  validationErrors String?
+  output         String?  // validated JSON
+  latencyMs      Int
+  inputTokens    Int?
+  outputTokens   Int?
+  createdAt      DateTime @default(now())
+
+  proposals Proposal[]
+}
+
+/// AI-proposed change awaiting human review or auto-applied.
+model Proposal {
+  id            String   @id @default(cuid())
+  candidateId   String
+  candidate     Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  analysisId    String
+  analysis      AnalysisRun @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  kind          String   // status | field | task
+  payload       String   // JSON
+  evidenceMessageId String?
+  state         String   @default("pending") // pending | approved | rejected | auto_applied
+  reason        String?
+  createdAt     DateTime @default(now())
+  resolvedAt    DateTime?
+}
+
+model Task {
+  id          String   @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  title       String
+  dueAt       DateTime?
+  state       String   @default("open") // open | done | dismissed
+  source      String   @default("manual") // manual | ai
+  dedupeKey   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([candidateId, dedupeKey])
+}
+
+model AuditEvent {
+  id          String   @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  actor       String   // user | ai | system
+  type        String   // status_change | note | task | proposal | message | candidate
+  summary     String
+  data        String?  // JSON
+  createdAt   DateTime @default(now())
+
+  @@index([candidateId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String?
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+}
+
+model IngestionRun {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider    String
+  trigger     String   // manual | scheduled | demo | test
+  mode        String   // live | mock
+  startedAt   DateTime @default(now())
+  endedAt     DateTime?
+  inputCount  Int      @default(0)
+  outputCount Int      @default(0)
+  skippedCount Int     @default(0)
+  failures    String?  // JSON array
+  latencyMs   Int?
+  log         String?  // JSON array of step entries
+}

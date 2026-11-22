@@ -1,0 +1,41 @@
+{
+  "provider": "whatsapp",
+  "description": "Run 3 — (a) message from an unknown number that is NOT allowlisted and matches no contact; (b) explicit confirmation from Dana after the student accepted",
+  "chats": [
+    {
+      "externalChatId": "wa-chat-unknown-0599",
+      "title": "+972 59-999-0009",
+      "counterpartPhone": "+972599990009",
+      "messages": [
+        {
+          "externalId": "wa-msg-3001",
+          "direction": "inbound",
+          "senderLabel": "+972599990009",
+          "body": "היי, לגבי הדירה — אפשר לבוא מחר בערב? תגיד לי שעה.",
+          "sentAt": "2026-11-22T08:15:00+02:00"
+        }
+      ]
+    },
+    {
+      "externalChatId": "wa-chat-dana-levi",
+      "title": "דנה לוי",
+      "counterpartPhone": "+972505550001",
+      "messages": [
+        {
+          "externalId": "wa-msg-3101",
+          "direction": "outbound",
+          "senderLabel": "אני",
+          "body": "מעולה, יום שלישי ב-17:00 מתאים לי. נתראה שם!",
+          "sentAt": "2026-11-22T09:00:00+02:00"
+        },
+        {
+          "externalId": "wa-msg-3102",
+          "direction": "inbound",
+          "senderLabel": "דנה לוי",
+          "body": "סגרנו, יום שלישי 24.11 ב-17:00 ברגר 12. תתקשר כשאתה למטה.",
+          "sentAt": "2026-11-22T09:06:00+02:00"
+        }
+      ]
+    }
+  ]
+}

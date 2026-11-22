@@ -1,0 +1,14 @@
+{
+  "summary_he": "שולח לא מזוהה שואל אם אפשר להגיע מחר בערב ומבקש שעה. לא ברור לאיזו דירה ההודעה מתייחסת.",
+  "detected_intent": "VIEWING_PROPOSAL",
+  "proposed_status": null,
+  "facts": [
+    { "field": "viewing_time", "value": "מחר בערב (ללא שעה)", "evidence_quote": "אפשר לבוא מחר בערב? תגיד לי שעה" }
+  ],
+  "next_actions": [
+    { "title_he": "לזהות את השולח ולשייך את השיחה לדירה הנכונה", "due_at": null }
+  ],
+  "confidence": 0.4,
+  "needs_human_review": true,
+  "review_reason_he": "השיחה לא משויכת לאף דירה במעקב והשולח אינו מזוהה."
+}

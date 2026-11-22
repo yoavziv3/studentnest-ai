@@ -1,0 +1,28 @@
+import { LayoutGrid } from "lucide-react";
+import { requireUser } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { PageHeader } from "@/components/layout/page-header";
+import { CrmBoard } from "@/components/crm/kanban";
+import type { CandidateCardData } from "@/components/crm/types";
+
+export default async function ApartmentsPage() {
+  const user = await requireUser();
+  const cands = await prisma.candidate.findMany({
+    where: { userId: user.id, archivedAt: null },
+    include: { apartment: true, contacts: true, tasks: { where: { state: "open" } }, proposals: { where: { state: "pending" } }, analyses: { orderBy: { createdAt: "desc" }, take: 1 } },
+    orderBy: [{ sortOrder: "asc" }, { updatedAt: "desc" }],
+  });
+  const data: CandidateCardData[] = cands.map((c) => {
+    const last = c.analyses[0]?.output ? (JSON.parse(c.analyses[0].output) as { summary_he?: string }) : null;
+    return {
+      id: c.id, status: c.status, address: c.apartment.address, neighborhood: c.apartment.neighborhood, monthlyRent: c.apartment.monthlyRent, roomCount: c.apartment.roomCount, sqm: c.apartment.sqm, imageUrl: c.apartment.imageUrl,
+      landlordName: c.contacts[0]?.name ?? null, viewingAt: c.viewingAt?.toISOString() ?? null, viewingConfirmed: c.viewingConfirmed, openTasks: c.tasks.length, pendingProposals: c.proposals.length, lastSummary: last?.summary_he ?? null, updatedAt: c.updatedAt.toISOString(),
+    };
+  });
+  return (
+    <div>
+      <PageHeader title="הדירות שלי" subtitle="ניהול ומעקב אחר כל הדירות שמעניינות אותך, עם עזרה חכמה של AI" icon={<LayoutGrid size={26} />} />
+      <CrmBoard initial={data} />
+    </div>
+  );
+}

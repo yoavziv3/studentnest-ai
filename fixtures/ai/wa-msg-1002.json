@@ -1,0 +1,17 @@
+{
+  "summary_he": "דנה אישרה שהדירה ברגר 12 עדיין זמינה והציעה סיור ביום שלישי ב-17:00. היא ציינה שכר דירה של 3,200 ש״ח ופיקדון של חודש.",
+  "detected_intent": "VIEWING_PROPOSAL",
+  "proposed_status": "VIEWING_PROPOSED",
+  "facts": [
+    { "field": "availability", "value": "available", "evidence_quote": "כן, הדירה עדיין זמינה" },
+    { "field": "viewing_time", "value": "2026-11-24T17:00:00+02:00", "evidence_quote": "אפשר לבוא לסיור ביום שלישי הקרוב ב-17:00?" },
+    { "field": "monthly_rent", "value": "3200", "evidence_quote": "השכירות 3,200 ש״ח" },
+    { "field": "deposit", "value": "חודש אחד", "evidence_quote": "יש פיקדון של חודש" }
+  ],
+  "next_actions": [
+    { "title_he": "לאשר לדנה את מועד הסיור (יום שלישי 17:00)", "due_at": "2026-11-23T12:00:00+02:00" }
+  ],
+  "confidence": 0.9,
+  "needs_human_review": false,
+  "review_reason_he": null
+}

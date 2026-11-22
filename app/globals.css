@@ -1,26 +1,79 @@
 @import "tailwindcss";
 
+@theme {
+  --color-forest-950: #0b2a22;
+  --color-forest-900: #0f3329;
+  --color-forest-800: #123e32;
+  --color-forest-700: #1b5243;
+  --color-forest-600: #256b57;
+  --color-forest-500: #2f8a6e;
+  --color-forest-400: #4aa88a;
+  --color-forest-300: #86c7ae;
+  --color-forest-200: #bfe2d2;
+  --color-forest-100: #e3f2ea;
+  --color-forest-50: #f1f8f4;
+
+  --color-sage-700: #5f7d6e;
+  --color-sage-500: #8aa697;
+  --color-sage-300: #c3d3ca;
+  --color-sage-200: #dbe6df;
+  --color-sage-100: #ecf2ee;
+
+  --color-ivory-50: #fbfaf6;
+  --color-ivory-100: #f6f4ee;
+  --color-ivory-200: #efece3;
+  --color-ivory-300: #e5e1d5;
+
+  --color-ink-900: #1c2420;
+  --color-ink-700: #3a463f;
+  --color-ink-500: #67736d;
+  --color-ink-300: #a3aca7;
+
+  --font-sans: var(--font-heebo), "Segoe UI", "Arial Hebrew", system-ui, sans-serif;
+
+  --shadow-soft: 0 1px 2px rgba(18, 62, 50, 0.04), 0 8px 24px -12px rgba(18, 62, 50, 0.18);
+  --shadow-card: 0 1px 1px rgba(18, 62, 50, 0.03), 0 4px 14px -6px rgba(18, 62, 50, 0.12);
+  --radius-xl2: 1.25rem;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-ivory-100);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-ivory-100);
+  color: var(--color-ink-900);
+  font-family: var(--font-sans);
+  font-feature-settings: "kern" 1;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
 }
+
+/* LTR isolation for numbers, phones, emails, code */
+.ltr, [dir="ltr"] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid var(--color-ivory-300);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-card);
+}
+
+.scroll-thin::-webkit-scrollbar { height: 8px; width: 8px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: var(--color-sage-300); border-radius: 8px; }
+.scroll-thin::-webkit-scrollbar-track { background: transparent; }
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-up { animation: fade-up .35s ease both; }
+
+dialog::backdrop { background: rgba(11, 42, 34, 0.45); backdrop-filter: blur(2px); }

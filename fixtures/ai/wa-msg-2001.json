@@ -1,0 +1,14 @@
+{
+  "summary_he": "מיכל הודיעה שהדירה בפלמ״ח 7 כבר הושכרה אתמול ואינה זמינה עוד.",
+  "detected_intent": "UNAVAILABLE",
+  "proposed_status": "UNAVAILABLE",
+  "facts": [
+    { "field": "availability", "value": "unavailable", "evidence_quote": "הדירה בפלמ״ח 7 כבר הושכרה אתמול" }
+  ],
+  "next_actions": [
+    { "title_he": "לסמן את הדירה כלא זמינה ולהסיר ממעקב", "due_at": null }
+  ],
+  "confidence": 0.95,
+  "needs_human_review": true,
+  "review_reason_he": "שינוי בעל השפעה גבוהה (הדירה לא זמינה) — נדרש אישור לפני עדכון הסטטוס."
+}

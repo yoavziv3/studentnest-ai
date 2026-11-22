@@ -1,0 +1,259 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
+import { changeStatus, createTask, logAudit, resolveProposal } from "@/lib/crm/service";
+import { CandidateStatusSchema } from "@/lib/crm/status";
+import { normalizeEmail, normalizePhone } from "@/lib/crm/phone";
+import { runIngestion } from "@/lib/ingestion/pipeline";
+import { encryptSecret } from "@/lib/integrations/secrets";
+import { CirclesWhatsAppProvider } from "@/lib/integrations/circles";
+import { providerForConnection } from "@/lib/integrations";
+
+const ApartmentInput = z.object({
+  address: z.string().min(2),
+  neighborhood: z.string().optional(),
+  monthlyRent: z.coerce.number().int().positive().optional(),
+  roomCount: z.coerce.number().positive().optional(),
+  sqm: z.coerce.number().int().positive().optional(),
+  furnished: z.coerce.boolean().optional(),
+  listingSource: z.string().optional(),
+  listingUrl: z.string().url().optional().or(z.literal("")),
+  description: z.string().optional(),
+  imageUrl: z.string().url().optional().or(z.literal("")),
+  landlordName: z.string().min(1),
+  landlordPhone: z.string().optional(),
+  landlordEmail: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+function clean(fd: FormData) {
+  const o: Record<string, unknown> = {};
+  for (const [k, v] of fd.entries()) if (typeof v === "string" && v.trim() !== "") o[k] = v.trim();
+  if (fd.get("furnished") === "on") o.furnished = true;
+  return o;
+}
+
+export async function createCandidateAction(fd: FormData) {
+  const user = await requireUser();
+  const parsed = ApartmentInput.safeParse(clean(fd));
+  if (!parsed.success) return { error: "נא לבדוק את השדות: " + parsed.error.issues.map((i) => i.path.join(".")).join(", ") };
+  const d = parsed.data;
+  const apt = await prisma.apartment.create({ data: { address: d.address, neighborhood: d.neighborhood, monthlyRent: d.monthlyRent, roomCount: d.roomCount, sqm: d.sqm, furnished: d.furnished ?? false, listingSource: d.listingSource, listingUrl: d.listingUrl || null, description: d.description, imageUrl: d.imageUrl || null } });
+  const cand = await prisma.candidate.create({ data: { userId: user.id, apartmentId: apt.id, status: "SAVED", notes: d.notes, contacts: { create: { name: d.landlordName, phoneE164: normalizePhone(d.landlordPhone), email: normalizeEmail(d.landlordEmail) } } } });
+  await logAudit(cand.id, "user", "candidate", "הדירה נוספה למעקב");
+  revalidatePath("/apartments");
+  redirect(`/apartments/${cand.id}`);
+}
+
+export async function updateCandidateAction(candidateId: string, fd: FormData) {
+  const user = await requireUser();
+  const cand = await prisma.candidate.findFirst({ where: { id: candidateId, userId: user.id }, include: { contacts: true } });
+  if (!cand) return { error: "לא נמצא" };
+  const parsed = ApartmentInput.safeParse(clean(fd));
+  if (!parsed.success) return { error: "נא לבדוק את השדות" };
+  const d = parsed.data;
+  await prisma.apartment.update({ where: { id: cand.apartmentId }, data: { address: d.address, neighborhood: d.neighborhood ?? null, monthlyRent: d.monthlyRent ?? null, roomCount: d.roomCount ?? null, sqm: d.sqm ?? null, furnished: d.furnished ?? false, listingSource: d.listingSource ?? null, listingUrl: d.listingUrl || null, description: d.description ?? null, imageUrl: d.imageUrl || null } });
+  await prisma.candidate.update({ where: { id: cand.id }, data: { notes: d.notes ?? null } });
+  const contact = cand.contacts[0];
+  const cdata = { name: d.landlordName, phoneE164: normalizePhone(d.landlordPhone), email: normalizeEmail(d.landlordEmail) };
+  if (contact) await prisma.landlordContact.update({ where: { id: contact.id }, data: cdata });
+  else await prisma.landlordContact.create({ data: { ...cdata, candidateId: cand.id } });
+  await logAudit(cand.id, "user", "candidate", "פרטי הדירה עודכנו ידנית");
+  revalidatePath(`/apartments/${cand.id}`);
+  revalidatePath("/apartments");
+  return { ok: true };
+}
+
+export async function archiveCandidateAction(candidateId: string) {
+  const user = await requireUser();
+  await prisma.candidate.updateMany({ where: { id: candidateId, userId: user.id }, data: { archivedAt: new Date() } });
+  await logAudit(candidateId, "user", "candidate", "הדירה הועברה לארכיון");
+  revalidatePath("/apartments");
+  redirect("/apartments");
+}
+
+export async function setStatusAction(candidateId: string, status: string) {
+  const user = await requireUser();
+  const s = CandidateStatusSchema.safeParse(status);
+  if (!s.success) return { error: "סטטוס לא תקין" };
+  await changeStatus({ userId: user.id, candidateId, to: s.data, actor: "user", reason: "עדכון ידני" });
+  revalidatePath("/apartments");
+  revalidatePath(`/apartments/${candidateId}`);
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function addTaskAction(candidateId: string, fd: FormData) {
+  const user = await requireUser();
+  const cand = await prisma.candidate.findFirst({ where: { id: candidateId, userId: user.id } });
+  if (!cand) return { error: "לא נמצא" };
+  const title = String(fd.get("title") || "").trim();
+  if (!title) return { error: "חסר כותרת" };
+  const due = String(fd.get("dueAt") || "");
+  await createTask({ candidateId, title, dueAt: due ? new Date(due) : null, source: "manual" });
+  revalidatePath(`/apartments/${candidateId}`);
+  return { ok: true };
+}
+
+export async function setTaskStateAction(taskId: string, state: "open" | "done" | "dismissed") {
+  const user = await requireUser();
+  const t = await prisma.task.findFirst({ where: { id: taskId, candidate: { userId: user.id } } });
+  if (!t) return { error: "לא נמצא" };
+  await prisma.task.update({ where: { id: t.id }, data: { state } });
+  await logAudit(t.candidateId, "user", "task", `${state === "done" ? "הושלמה" : state === "dismissed" ? "בוטלה" : "נפתחה מחדש"} משימה: ${t.title}`);
+  revalidatePath(`/apartments/${t.candidateId}`);
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function editTaskAction(taskId: string, title: string, dueAt: string | null) {
+  const user = await requireUser();
+  const t = await prisma.task.findFirst({ where: { id: taskId, candidate: { userId: user.id } } });
+  if (!t) return { error: "לא נמצא" };
+  await prisma.task.update({ where: { id: t.id }, data: { title: title.trim() || t.title, dueAt: dueAt ? new Date(dueAt) : null } });
+  await logAudit(t.candidateId, "user", "task", `משימה נערכה: ${title}`);
+  revalidatePath(`/apartments/${t.candidateId}`);
+  return { ok: true };
+}
+
+export async function addNoteAction(candidateId: string, fd: FormData) {
+  const user = await requireUser();
+  const cand = await prisma.candidate.findFirst({ where: { id: candidateId, userId: user.id } });
+  if (!cand) return { error: "לא נמצא" };
+  const note = String(fd.get("note") || "").trim();
+  if (!note) return { error: "הערה ריקה" };
+  await prisma.candidate.update({ where: { id: cand.id }, data: { notes: cand.notes ? `${cand.notes}\n${note}` : note } });
+  await logAudit(cand.id, "user", "note", note);
+  revalidatePath(`/apartments/${cand.id}`);
+  return { ok: true };
+}
+
+export async function setViewingAction(candidateId: string, fd: FormData) {
+  const user = await requireUser();
+  const cand = await prisma.candidate.findFirst({ where: { id: candidateId, userId: user.id } });
+  if (!cand) return { error: "לא נמצא" };
+  const at = String(fd.get("viewingAt") || "");
+  const confirmed = fd.get("confirmed") === "on";
+  await prisma.candidate.update({ where: { id: cand.id }, data: { viewingAt: at ? new Date(at) : null, viewingConfirmed: at ? confirmed : false } });
+  await logAudit(cand.id, "user", "field_change", at ? `מועד סיור עודכן ידנית (${confirmed ? "מאושר" : "טרם אושר"})` : "מועד הסיור הוסר", { viewingAt: at || null, confirmed });
+  revalidatePath(`/apartments/${cand.id}`);
+  return { ok: true };
+}
+
+export async function resolveProposalAction(proposalId: string, approve: boolean) {
+  const user = await requireUser();
+  const p = await resolveProposal({ userId: user.id, proposalId, approve });
+  revalidatePath(`/apartments/${p.candidateId}`);
+  revalidatePath("/apartments");
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function linkConversationAction(conversationId: string, candidateId: string | null) {
+  const user = await requireUser();
+  const convo = await prisma.conversation.findUnique({ where: { id: conversationId } });
+  if (!convo) return { error: "לא נמצא" };
+  if (candidateId) {
+    const cand = await prisma.candidate.findFirst({ where: { id: candidateId, userId: user.id } });
+    if (!cand) return { error: "דירה לא נמצאה" };
+  }
+  await prisma.conversation.update({ where: { id: conversationId }, data: { candidateId, needsReview: !candidateId } });
+  if (candidateId) await logAudit(candidateId, "user", "message", `השיחה ״${convo.title}״ שויכה ידנית לדירה זו`);
+  revalidatePath("/settings");
+  return { ok: true };
+}
+
+export async function runSyncAction(connectionId: string) {
+  const user = await requireUser();
+  try {
+    const s = await runIngestion({ userId: user.id, connectionId, trigger: "manual" });
+    revalidatePath("/settings");
+    revalidatePath("/apartments");
+    revalidatePath("/");
+    return { ok: true, summary: `נקלטו ${s.outputCount} הודעות, ${s.skippedCount} כפילויות דולגו, ${s.failures.length} שגיאות` };
+  } catch (e) {
+    revalidatePath("/settings");
+    return { error: (e as Error).message };
+  }
+}
+
+export async function resetDemoCursorAction(connectionId: string) {
+  const user = await requireUser();
+  await prisma.connection.updateMany({ where: { id: connectionId, userId: user.id }, data: { lastSyncCursor: null } });
+  revalidatePath("/settings");
+  return { ok: true };
+}
+
+export async function toggleAllowlistAction(allowId: string, enabled: boolean) {
+  const user = await requireUser();
+  await prisma.chatAllowlist.updateMany({ where: { id: allowId, connection: { userId: user.id } }, data: { enabled } });
+  revalidatePath("/settings");
+  return { ok: true };
+}
+
+export async function upsertAllowlistAction(connectionId: string, externalChatId: string, label: string, candidateId: string | null) {
+  const user = await requireUser();
+  const conn = await prisma.connection.findFirst({ where: { id: connectionId, userId: user.id } });
+  if (!conn) return { error: "לא נמצא" };
+  await prisma.chatAllowlist.upsert({ where: { connectionId_externalChatId: { connectionId, externalChatId } }, update: { label, candidateId, enabled: true }, create: { connectionId, externalChatId, label, candidateId } });
+  revalidatePath("/settings");
+  return { ok: true };
+}
+
+export async function removeAllowlistAction(allowId: string) {
+  const user = await requireUser();
+  await prisma.chatAllowlist.deleteMany({ where: { id: allowId, connection: { userId: user.id } } });
+  revalidatePath("/settings");
+  return { ok: true };
+}
+
+export async function saveCirclesKeyAction(fd: FormData) {
+  const user = await requireUser();
+  const key = String(fd.get("apiKey") || "").trim();
+  if (!key.startsWith("circ_")) return { error: "מפתח Circles מתחיל ב-circ_" };
+  const health = await new CirclesWhatsAppProvider(key).checkHealth();
+  await prisma.connection.upsert({
+    where: { userId_provider: { userId: user.id, provider: "circles" } },
+    update: { secretRef: encryptSecret(key), state: health.ok ? "connected" : health.state, lastError: health.ok ? null : health.note ?? null, health: JSON.stringify(health) },
+    create: { userId: user.id, provider: "circles", secretRef: encryptSecret(key), state: health.ok ? "connected" : health.state, lastError: health.ok ? null : health.note ?? null, health: JSON.stringify(health) },
+  });
+  revalidatePath("/settings");
+  return health.ok ? { ok: true } : { error: `המפתח נשמר אך הבדיקה נכשלה: ${health.note ?? health.state}` };
+}
+
+export async function refreshChatsAction(connectionId: string) {
+  const user = await requireUser();
+  const conn = await prisma.connection.findFirst({ where: { id: connectionId, userId: user.id } });
+  if (!conn) return { error: "לא נמצא" };
+  const { provider, reason } = await providerForConnection(conn.id);
+  if (!provider) return { error: reason ?? "לא זמין" };
+  const r = await provider.listChats();
+  await prisma.connection.update({ where: { id: conn.id }, data: { state: r.health.ok ? (provider.mode === "mock" ? "demo" : "connected") : r.health.state, lastError: r.health.ok ? null : r.health.note ?? null, health: JSON.stringify({ ...r.health, chats: r.chats }) } });
+  revalidatePath("/settings");
+  return r.health.ok ? { ok: true, chats: r.chats } : { error: r.health.note ?? r.health.state };
+}
+
+export async function disconnectAction(connectionId: string, deleteData: boolean) {
+  const user = await requireUser();
+  const conn = await prisma.connection.findFirst({ where: { id: connectionId, userId: user.id } });
+  if (!conn) return { error: "לא נמצא" };
+  if (deleteData) {
+    const convos = await prisma.conversation.findMany({ where: { provider: conn.provider, candidate: { userId: user.id } }, select: { id: true } });
+    const unlinked = await prisma.conversation.findMany({ where: { provider: conn.provider, candidateId: null }, select: { id: true } });
+    await prisma.conversation.deleteMany({ where: { id: { in: [...convos, ...unlinked].map((c) => c.id) } } });
+  }
+  await prisma.connection.update({ where: { id: conn.id }, data: { secretRef: null, state: conn.provider.startsWith("mock") ? "demo" : "disconnected", lastSyncCursor: null, lastError: null, health: null } });
+  revalidatePath("/settings");
+  return { ok: true };
+}
+
+export async function markNotificationsReadAction() {
+  const user = await requireUser();
+  await prisma.notification.updateMany({ where: { userId: user.id, readAt: null }, data: { readAt: new Date() } });
+  revalidatePath("/");
+  revalidatePath("/settings");
+  return { ok: true };
+}

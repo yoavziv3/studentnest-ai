@@ -1,0 +1,376 @@
+{
+  "date": "2026-11-22T12:23:24.475Z",
+  "timezone": "Asia/Jerusalem",
+  "input": {
+    "file": "fixtures/whatsapp/run-3-ambiguous-and-confirmation.json",
+    "description": "Run 3 — (a) message from an unknown number that is NOT allowlisted and matches no contact; (b) explicit confirmation from Dana after the student accepted",
+    "messages": [
+      {
+        "chat": "wa-chat-unknown-0599",
+        "externalId": "wa-msg-3001",
+        "direction": "inbound",
+        "senderLabel": "+972599990009",
+        "body": "היי, לגבי הדירה — אפשר לבוא מחר בערב? תגיד לי שעה.",
+        "sentAt": "2026-11-22T08:15:00+02:00"
+      },
+      {
+        "chat": "wa-chat-dana-levi",
+        "externalId": "wa-msg-3101",
+        "direction": "outbound",
+        "senderLabel": "אני",
+        "body": "מעולה, יום שלישי ב-17:00 מתאים לי. נתראה שם!",
+        "sentAt": "2026-11-22T09:00:00+02:00"
+      },
+      {
+        "chat": "wa-chat-dana-levi",
+        "externalId": "wa-msg-3102",
+        "direction": "inbound",
+        "senderLabel": "דנה לוי",
+        "body": "סגרנו, יום שלישי 24.11 ב-17:00 ברגר 12. תתקשר כשאתה למטה.",
+        "sentAt": "2026-11-22T09:06:00+02:00"
+      }
+    ]
+  },
+  "aiMode": "mock",
+  "model": "MOCK-recorded-fixture",
+  "summary": {
+    "runId": "cmwrt5not001du08ge16aeyca",
+    "provider": "mock_whatsapp",
+    "mode": "mock",
+    "inputCount": 3,
+    "outputCount": 3,
+    "skippedCount": 0,
+    "failures": [],
+    "latencyMs": 12,
+    "health": {
+      "ok": true,
+      "state": "demo",
+      "note": "MOCK — 1 קובצי דוגמה"
+    },
+    "log": [
+      {
+        "t": "2026-11-22T12:23:24.461Z",
+        "step": "start",
+        "detail": "provider=mock_whatsapp mode=mock trigger=demo allowlisted=3"
+      },
+      {
+        "t": "2026-11-22T12:23:24.461Z",
+        "step": "fetch",
+        "detail": "received 3 messages; health=demo (MOCK — 1 קובצי דוגמה)"
+      },
+      {
+        "t": "2026-11-22T12:23:24.462Z",
+        "step": "link",
+        "detail": "conversation wa-chat-unknown-0599 -> UNLINKED (no contact matches +972599990009)",
+        "messageId": "wa-msg-3001"
+      },
+      {
+        "t": "2026-11-22T12:23:24.464Z",
+        "step": "analyze",
+        "detail": "mode=mock model=MOCK-recorded-fixture validated=true latency=0ms",
+        "messageId": "wa-msg-3001"
+      },
+      {
+        "t": "2026-11-22T12:23:24.464Z",
+        "step": "rules",
+        "detail": "no candidate linked -> no CRM changes, review required",
+        "messageId": "wa-msg-3001"
+      },
+      {
+        "t": "2026-11-22T12:23:24.465Z",
+        "step": "store",
+        "detail": "stored outbound wa-msg-3101 (not analyzed)",
+        "messageId": "wa-msg-3101"
+      },
+      {
+        "t": "2026-11-22T12:23:24.470Z",
+        "step": "analyze",
+        "detail": "mode=mock model=MOCK-recorded-fixture validated=true latency=1ms",
+        "messageId": "wa-msg-3102"
+      },
+      {
+        "t": "2026-11-22T12:23:24.472Z",
+        "step": "propose",
+        "detail": "status: אישור סיור הוא שינוי בעל השפעה גבוהה — נדרש אישור ידני.",
+        "messageId": "wa-msg-3102"
+      },
+      {
+        "t": "2026-11-22T12:23:24.472Z",
+        "step": "task",
+        "detail": "created: להתקשר לדנה בהגעה לסיור",
+        "messageId": "wa-msg-3102"
+      },
+      {
+        "t": "2026-11-22T12:23:24.473Z",
+        "step": "task",
+        "detail": "created: להכין שאלות לסיור (חשבונות, ועד בית, מצב הדירה)",
+        "messageId": "wa-msg-3102"
+      },
+      {
+        "t": "2026-11-22T12:23:24.474Z",
+        "step": "end",
+        "detail": "output=3 skipped=0 failures=0 latency=12ms"
+      }
+    ]
+  },
+  "analyses": [
+    {
+      "messageExternalId": "wa-msg-3001",
+      "mode": "mock",
+      "model": "MOCK-recorded-fixture",
+      "prompt": "crm-extract-v1.2",
+      "validated": true,
+      "latencyMs": 0,
+      "inputTokens": null,
+      "outputTokens": null,
+      "output": {
+        "summary_he": "שולח לא מזוהה שואל אם אפשר להגיע מחר בערב ומבקש שעה. לא ברור לאיזו דירה ההודעה מתייחסת.",
+        "detected_intent": "VIEWING_PROPOSAL",
+        "proposed_status": null,
+        "facts": [
+          {
+            "field": "viewing_time",
+            "value": "מחר בערב (ללא שעה)",
+            "evidence_quote": "אפשר לבוא מחר בערב? תגיד לי שעה"
+          }
+        ],
+        "next_actions": [
+          {
+            "title_he": "לזהות את השולח ולשייך את השיחה לדירה הנכונה",
+            "due_at": null
+          }
+        ],
+        "confidence": 0.4,
+        "needs_human_review": true,
+        "review_reason_he": "השיחה לא משויכת לאף דירה במעקב והשולח אינו מזוהה.",
+        "candidate_id": null,
+        "source": "whatsapp",
+        "message_external_id": "wa-msg-3001"
+      },
+      "errors": null,
+      "proposals": []
+    },
+    {
+      "messageExternalId": "wa-msg-3102",
+      "mode": "mock",
+      "model": "MOCK-recorded-fixture",
+      "prompt": "crm-extract-v1.2",
+      "validated": true,
+      "latencyMs": 1,
+      "inputTokens": null,
+      "outputTokens": null,
+      "output": {
+        "summary_he": "דנה אישרה סופית את הסיור ביום שלישי 24.11 בשעה 17:00 ברגר 12 וביקשה להתקשר בהגעה.",
+        "detected_intent": "VIEWING_CONFIRMATION",
+        "proposed_status": "VIEWING_CONFIRMED",
+        "facts": [
+          {
+            "field": "viewing_time",
+            "value": "2026-11-24T17:00:00+02:00",
+            "evidence_quote": "סגרנו, יום שלישי 24.11 ב-17:00 ברגר 12"
+          }
+        ],
+        "next_actions": [
+          {
+            "title_he": "להתקשר לדנה בהגעה לסיור",
+            "due_at": "2026-11-24T16:50:00+02:00"
+          },
+          {
+            "title_he": "להכין שאלות לסיור (חשבונות, ועד בית, מצב הדירה)",
+            "due_at": "2026-11-24T12:00:00+02:00"
+          }
+        ],
+        "confidence": 0.93,
+        "needs_human_review": true,
+        "review_reason_he": "אישור סיור הוא שינוי בעל השפעה גבוהה — נדרש אישור ידני.",
+        "candidate_id": "cand-001",
+        "source": "whatsapp",
+        "message_external_id": "wa-msg-3102"
+      },
+      "errors": null,
+      "proposals": [
+        {
+          "kind": "status",
+          "state": "pending",
+          "reason": "אישור סיור הוא שינוי בעל השפעה גבוהה — נדרש אישור ידני.",
+          "payload": {
+            "kind": "status",
+            "from": "VIEWING_PROPOSED",
+            "to": "VIEWING_CONFIRMED",
+            "summary_he": "שינוי סטטוס ל״סיור מאושר״"
+          }
+        }
+      ]
+    }
+  ],
+  "diff": [
+    {
+      "candidate": "cand-001",
+      "before": {
+        "address": "רחוב רגר 12",
+        "status": "VIEWING_PROPOSED",
+        "viewingAt": "2026-11-24T15:00:00.000Z",
+        "viewingConfirmed": false,
+        "tasks": 1,
+        "pendingProposals": 0
+      },
+      "after": {
+        "address": "רחוב רגר 12",
+        "status": "VIEWING_PROPOSED",
+        "viewingAt": "2026-11-24T15:00:00.000Z",
+        "viewingConfirmed": false,
+        "tasks": 3,
+        "pendingProposals": 1
+      }
+    }
+  ],
+  "auditEvents": [
+    {
+      "at": "2026-11-22T12:23:24.162Z",
+      "candidate": "cand-001",
+      "actor": "user",
+      "type": "candidate",
+      "summary": "הדירה נוספה למעקב"
+    },
+    {
+      "at": "2026-11-22T12:23:24.164Z",
+      "candidate": "cand-002",
+      "actor": "user",
+      "type": "candidate",
+      "summary": "הדירה נוספה למעקב"
+    },
+    {
+      "at": "2026-11-22T12:23:24.166Z",
+      "candidate": "cand-003",
+      "actor": "user",
+      "type": "candidate",
+      "summary": "הדירה נוספה למעקב"
+    },
+    {
+      "at": "2026-11-22T12:23:24.168Z",
+      "candidate": "cand-004",
+      "actor": "user",
+      "type": "candidate",
+      "summary": "הדירה נוספה למעקב"
+    },
+    {
+      "at": "2026-11-22T12:23:24.170Z",
+      "candidate": "cand-005",
+      "actor": "user",
+      "type": "candidate",
+      "summary": "הדירה נוספה למעקב"
+    },
+    {
+      "at": "2026-11-22T12:23:24.442Z",
+      "candidate": "cand-001",
+      "actor": "system",
+      "type": "message",
+      "summary": "נשלחה הודעה (whatsapp) מ-אני"
+    },
+    {
+      "at": "2026-11-22T12:23:24.444Z",
+      "candidate": "cand-001",
+      "actor": "system",
+      "type": "message",
+      "summary": "התקבלה הודעה (whatsapp) מ-דנה לוי"
+    },
+    {
+      "at": "2026-11-22T12:23:24.447Z",
+      "candidate": "cand-001",
+      "actor": "ai",
+      "type": "analysis",
+      "summary": "דנה אישרה שהדירה ברגר 12 עדיין זמינה והציעה סיור ביום שלישי ב-17:00. היא ציינה שכר דירה של 3,200 ש״ח ופיקדון של חודש."
+    },
+    {
+      "at": "2026-11-22T12:23:24.448Z",
+      "candidate": "cand-001",
+      "actor": "ai",
+      "type": "status_change",
+      "summary": "הסטטוס שונה מ״נוצר קשר״ ל״הוצע סיור״"
+    },
+    {
+      "at": "2026-11-22T12:23:24.449Z",
+      "candidate": "cand-001",
+      "actor": "ai",
+      "type": "field_change",
+      "summary": "נרשם מועד סיור מוצע (טרם אושר): 2026-11-24T17:00:00+02:00"
+    },
+    {
+      "at": "2026-11-22T12:23:24.450Z",
+      "candidate": "cand-001",
+      "actor": "ai",
+      "type": "task",
+      "summary": "נוספה משימה: לאשר לדנה את מועד הסיור (יום שלישי 17:00)"
+    },
+    {
+      "at": "2026-11-22T12:23:24.455Z",
+      "candidate": "cand-003",
+      "actor": "system",
+      "type": "message",
+      "summary": "התקבלה הודעה (whatsapp) מ-מיכל אברהם"
+    },
+    {
+      "at": "2026-11-22T12:23:24.456Z",
+      "candidate": "cand-003",
+      "actor": "ai",
+      "type": "analysis",
+      "summary": "מיכל הודיעה שהדירה בפלמ״ח 7 כבר הושכרה אתמול ואינה זמינה עוד."
+    },
+    {
+      "at": "2026-11-22T12:23:24.457Z",
+      "candidate": "cand-003",
+      "actor": "ai",
+      "type": "proposal",
+      "summary": "הצעת AI ממתינה לאישור: שינוי סטטוס ל״לא זמין״"
+    },
+    {
+      "at": "2026-11-22T12:23:24.458Z",
+      "candidate": "cand-003",
+      "actor": "ai",
+      "type": "task",
+      "summary": "נוספה משימה: לסמן את הדירה כלא זמינה ולהסיר ממעקב"
+    },
+    {
+      "at": "2026-11-22T12:23:24.465Z",
+      "candidate": "cand-001",
+      "actor": "system",
+      "type": "message",
+      "summary": "נשלחה הודעה (whatsapp) מ-אני"
+    },
+    {
+      "at": "2026-11-22T12:23:24.469Z",
+      "candidate": "cand-001",
+      "actor": "system",
+      "type": "message",
+      "summary": "התקבלה הודעה (whatsapp) מ-דנה לוי"
+    },
+    {
+      "at": "2026-11-22T12:23:24.471Z",
+      "candidate": "cand-001",
+      "actor": "ai",
+      "type": "analysis",
+      "summary": "דנה אישרה סופית את הסיור ביום שלישי 24.11 בשעה 17:00 ברגר 12 וביקשה להתקשר בהגעה."
+    },
+    {
+      "at": "2026-11-22T12:23:24.471Z",
+      "candidate": "cand-001",
+      "actor": "ai",
+      "type": "proposal",
+      "summary": "הצעת AI ממתינה לאישור: שינוי סטטוס ל״סיור מאושר״"
+    },
+    {
+      "at": "2026-11-22T12:23:24.473Z",
+      "candidate": "cand-001",
+      "actor": "ai",
+      "type": "task",
+      "summary": "נוספה משימה: להתקשר לדנה בהגעה לסיור"
+    },
+    {
+      "at": "2026-11-22T12:23:24.473Z",
+      "candidate": "cand-001",
+      "actor": "ai",
+      "type": "task",
+      "summary": "נוספה משימה: להכין שאלות לסיור (חשבונות, ועד בית, מצב הדירה)"
+    }
+  ]
+}

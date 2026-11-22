@@ -1,0 +1,20 @@
+{
+  "provider": "whatsapp",
+  "description": "Run 2 — landlord says the apartment is already rented (high-impact: requires approval)",
+  "chats": [
+    {
+      "externalChatId": "wa-chat-michal-avraham",
+      "title": "מיכל אברהם",
+      "counterpartPhone": "+972545550003",
+      "messages": [
+        {
+          "externalId": "wa-msg-2001",
+          "direction": "inbound",
+          "senderLabel": "מיכל אברהם",
+          "body": "שלום, מצטערת על העיכוב בתשובה. הדירה בפלמ״ח 7 כבר הושכרה אתמול. בהצלחה בחיפוש!",
+          "sentAt": "2026-11-21T14:40:00+02:00"
+        }
+      ]
+    }
+  ]
+}

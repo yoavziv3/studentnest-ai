@@ -1,0 +1,15 @@
+{
+  "summary_he": "דנה אישרה סופית את הסיור ביום שלישי 24.11 בשעה 17:00 ברגר 12 וביקשה להתקשר בהגעה.",
+  "detected_intent": "VIEWING_CONFIRMATION",
+  "proposed_status": "VIEWING_CONFIRMED",
+  "facts": [
+    { "field": "viewing_time", "value": "2026-11-24T17:00:00+02:00", "evidence_quote": "סגרנו, יום שלישי 24.11 ב-17:00 ברגר 12" }
+  ],
+  "next_actions": [
+    { "title_he": "להתקשר לדנה בהגעה לסיור", "due_at": "2026-11-24T16:50:00+02:00" },
+    { "title_he": "להכין שאלות לסיור (חשבונות, ועד בית, מצב הדירה)", "due_at": "2026-11-24T12:00:00+02:00" }
+  ],
+  "confidence": 0.93,
+  "needs_human_review": true,
+  "review_reason_he": "אישור סיור הוא שינוי בעל השפעה גבוהה — נדרש אישור ידני."
+}

@@ -1,0 +1,21 @@
+{
+  "provider": "email",
+  "description": "Run 4 — landlord e-mails a contract draft with extra charges (CONTRACT_RECEIVED proposal + task to check charges)",
+  "chats": [
+    {
+      "externalChatId": "yossi.cohen@example.com",
+      "title": "יוסי כהן <yossi.cohen@example.com>",
+      "counterpartEmail": "yossi.cohen@example.com",
+      "messages": [
+        {
+          "externalId": "gm-msg-4001",
+          "direction": "inbound",
+          "senderLabel": "יוסי כהן <yossi.cohen@example.com>",
+          "subject": "טיוטת חוזה שכירות – שדרות בן גוריון 105",
+          "body": "שלום,\n\nמצורפת טיוטת חוזה השכירות לדירה בשדרות בן גוריון 105.\nשכר הדירה 3,400 ש״ח לחודש, פיקדון בגובה חודשיים, ובנוסף ועד בית 150 ש״ח לחודש וארנונה על חשבון השוכר.\nאשמח אם תעברו על החוזה ותחזרו אליי עד יום חמישי.\n\nבברכה,\nיוסי",
+          "sentAt": "2026-11-22T11:30:00+02:00"
+        }
+      ]
+    }
+  ]
+}

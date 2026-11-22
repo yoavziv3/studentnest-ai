@@ -1,0 +1,17 @@
+{
+  "summary_he": "יוסי שלח טיוטת חוזה לדירה בבן גוריון 105: שכר דירה 3,400 ש״ח, פיקדון של חודשיים, ועד בית 150 ש״ח לחודש וארנונה על השוכר. הוא מבקש תשובה עד יום חמישי.",
+  "detected_intent": "CONTRACT_SENT",
+  "proposed_status": "CONTRACT_RECEIVED",
+  "facts": [
+    { "field": "monthly_rent", "value": "3400", "evidence_quote": "שכר הדירה 3,400 ש״ח לחודש" },
+    { "field": "deposit", "value": "חודשיים", "evidence_quote": "פיקדון בגובה חודשיים" },
+    { "field": "extra_charges", "value": "ועד בית 150 ש״ח לחודש + ארנונה על השוכר", "evidence_quote": "ועד בית 150 ש״ח לחודש וארנונה על חשבון השוכר" }
+  ],
+  "next_actions": [
+    { "title_he": "לעבור על טיוטת החוזה", "due_at": "2026-11-26T18:00:00+02:00" },
+    { "title_he": "לבדוק את התשלומים הנוספים (ועד בית וארנונה)", "due_at": null }
+  ],
+  "confidence": 0.92,
+  "needs_human_review": true,
+  "review_reason_he": "ההודעה עוסקת בחוזה ובתשלומים — נדרש אישור ידני לפני שינוי סטטוס."
+}
