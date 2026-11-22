@@ -21,9 +21,9 @@ export function ChatModal({ candidateId, title, open, onClose }: { candidateId: 
   };
   useEffect(() => {
     if (!open) return;
-    load();
+    const first = setTimeout(load, 0);
     const t = setInterval(load, 30_000);
-    return () => clearInterval(t);
+    return () => { clearTimeout(first); clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, candidateId]);
   const waLink = data?.phone ? `https://wa.me/${data.phone.replace(/\D/g, "")}` : null;

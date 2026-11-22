@@ -44,7 +44,11 @@ export function CrmBoard({ initial }: { initial: CandidateCardData[] }) {
   const [items, setItems] = useState(initial);
   const router = useRouter();
   // Keep the board in sync with the server (the Mac agent / syncs move cards): refresh every 45s and adopt new data.
-  useEffect(() => { setItems(initial); }, [initial]);
+  const [prevInitial, setPrevInitial] = useState(initial);
+  if (initial !== prevInitial) {
+    setPrevInitial(initial);
+    setItems(initial);
+  }
   useEffect(() => {
     const t = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 45_000);
     return () => clearInterval(t);
