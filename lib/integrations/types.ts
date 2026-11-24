@@ -1,5 +1,5 @@
 /** Shared provider contract. All adapters are READ-ONLY in V1 (no send capability is exposed). */
-export type ProviderId = "mock_whatsapp" | "mock_gmail" | "circles" | "gmail" | "instinct" | "mac_whatsapp";
+export type ProviderId = "mock_whatsapp" | "mock_gmail" | "circles" | "gmail" | "instinct" | "mac_whatsapp" | "make";
 export type ProviderKind = "whatsapp" | "email";
 export type ProviderMode = "live" | "mock" | "disabled";
 
@@ -34,6 +34,9 @@ export interface ProviderMessage {
   /** ISO 8601 with offset */
   sentAt: string;
   subject?: string | null;
+  /** Optional pre-computed AI extraction (e.g. produced by a Make scenario). Validated by the pipeline. */
+  extraction?: unknown;
+  extractedBy?: string | null;
 }
 
 export interface ProviderHealth {

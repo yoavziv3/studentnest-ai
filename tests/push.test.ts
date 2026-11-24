@@ -70,3 +70,49 @@ describe("auto-approval from CRM contacts", () => {
     expect(rows.find((r) => r.externalChatId === "777@s.whatsapp.net")).toBeUndefined();
   });
 });
+
+describe("Make path: pre-computed extraction + email auto-approval", () => {
+  const YOSSI = "yossi.cohen@example.com";
+  const extraction = {
+    summary_he: "יוסי הציע סיור ביום חמישי בשעה 18:00.",
+    detected_intent: "VIEWING_PROPOSAL",
+    proposed_status: "VIEWING_PROPOSED",
+    facts: [{ field: "viewing_time", value: "2026-11-26T18:00:00+02:00", evidence_quote: "אפשר לבוא ביום חמישי ב-18:00" }],
+    next_actions: [{ title_he: "לאשר ליוסי את מועד הסיור", due_at: null }],
+    confidence: 0.9,
+    needs_human_review: false,
+    review_reason_he: null,
+  };
+  const mk = (extra: Record<string, unknown> = {}) => ({
+    agent: "make/test",
+    chats: [],
+    messages: [{ externalChatId: YOSSI, chatTitle: "יוסי כהן", counterpartEmail: YOSSI, externalId: "make-gmail-1", direction: "inbound" as const, senderLabel: "יוסי כהן", subject: "סיור בדירה", body: "אפשר לבוא ביום חמישי ב-18:00?", sentAt: "2026-11-22T12:00:00+02:00", ...extra }],
+  });
+
+  it("matches the landlord by e-mail, uses the validated extraction, and records the analyzer as external", async () => {
+    const { autoApproveChats } = await import("@/lib/ingestion/agent-auth");
+    const conn = await prisma.connection.findUniqueOrThrow({ where: { userId_provider: { userId: USER, provider: "make" } } });
+    expect(await autoApproveChats(USER, conn.id, [{ externalChatId: YOSSI, title: "יוסי כהן", counterpartEmail: YOSSI }])).toBe(1);
+    const payload = mk({ extraction, extractedBy: "make/test-model" });
+    const provider = new PushProvider(payload, "make", "email");
+    const s = await runIngestion({ userId: USER, connectionId: conn.id, trigger: "push", provider, ignoreCursor: true });
+    expect(s.failures).toHaveLength(0);
+    // cand-002 is already NEGOTIATING: a backward move is proposed, never applied automatically
+    const c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-002" }, include: { proposals: { where: { state: "pending" } } } });
+    expect(c.status).toBe("NEGOTIATING");
+    expect(c.proposals.some((p) => JSON.parse(p.payload).to === "VIEWING_PROPOSED")).toBe(true);
+    const run = await prisma.analysisRun.findFirstOrThrow({ where: { message: { externalId: "make-gmail-1" } } });
+    expect(run.mode).toBe("external");
+    expect(run.modelVersion).toBe("make/test-model");
+    expect(run.validated).toBe(true);
+  });
+
+  it("an invalid extraction never reaches the CRM: the site analyzer takes over", async () => {
+    const conn = await prisma.connection.findUniqueOrThrow({ where: { userId_provider: { userId: USER, provider: "make" } } });
+    const payload = mk({ externalId: "make-gmail-2", extraction: { summary_he: "x", detected_intent: "NOT_AN_INTENT" }, extractedBy: "make/broken" });
+    const s = await runIngestion({ userId: USER, connectionId: conn.id, trigger: "push", provider: new PushProvider(payload, "make", "email"), ignoreCursor: true });
+    expect(s.log.some((l) => l.detail.includes("failed validation"))).toBe(true);
+    const run = await prisma.analysisRun.findFirstOrThrow({ where: { message: { externalId: "make-gmail-2" } } });
+    expect(run.mode).toBe("mock");
+  });
+});

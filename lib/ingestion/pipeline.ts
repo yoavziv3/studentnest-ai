@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
-import { analyzeMessage } from "@/lib/ai/analyze";
-import { AnalysisOutputSchema, type Extraction } from "@/lib/ai/schema";
+import { analyzeMessage, type AnalyzeResult } from "@/lib/ai/analyze";
+import { AnalysisOutputSchema, ExtractionSchema, type Extraction } from "@/lib/ai/schema";
 import { isForwardTransition, STATUS_LABELS_HE, type CandidateStatus } from "@/lib/crm/status";
 import { changeStatus, createTask, logAudit, notify, type ProposalPayload } from "@/lib/crm/service";
 import { normalizeEmail, normalizePhone } from "@/lib/crm/phone";
@@ -143,7 +143,11 @@ export async function runIngestion(opts: {
         ? await prisma.candidate.findUnique({ where: { id: convo.candidateId }, include: { apartment: true, contacts: true } })
         : null;
       const history = await prisma.message.findMany({ where: { conversationId: convo.id, id: { not: stored.id } }, orderBy: { sentAt: "desc" }, take: 6 });
-      const analysis = await analyzeMessage({
+      const external = m.extraction ? ExtractionSchema.safeParse(m.extraction) : null;
+      if (external && !external.success) push("analyze", `extraction from ${m.extractedBy ?? "upstream"} failed validation; falling back to the site analyzer`, m.externalId);
+      const analysis: AnalyzeResult = external?.success
+        ? { mode: "external", modelVersion: m.extractedBy ?? "external", promptVersion: "external", raw: JSON.stringify(m.extraction), parsed: external.data, validationErrors: null, latencyMs: 0 }
+        : await analyzeMessage({
         candidate: candidate
           ? { id: candidate.id, address: candidate.apartment.address, monthlyRent: candidate.apartment.monthlyRent, roomCount: candidate.apartment.roomCount, status: candidate.status, landlordName: candidate.contacts[0]?.name ?? "לא ידוע", viewingAt: candidate.viewingAt?.toISOString() ?? null }
           : null,

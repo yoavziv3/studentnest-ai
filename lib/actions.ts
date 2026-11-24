@@ -258,14 +258,15 @@ export async function markNotificationsReadAction() {
   return { ok: true };
 }
 
-export async function generateAgentKeyAction() {
+export async function generateAgentKeyAction(provider: "mac_whatsapp" | "make" = "mac_whatsapp") {
   const user = await requireUser();
+  if (provider !== "mac_whatsapp" && provider !== "make") return { error: "provider לא תקין" };
   const { newAgentKey, keyRef } = await import("@/lib/integrations/agent-key");
   const key = newAgentKey();
   await prisma.connection.upsert({
-    where: { userId_provider: { userId: user.id, provider: "mac_whatsapp" } },
+    where: { userId_provider: { userId: user.id, provider } },
     update: { secretRef: await keyRef(key), state: "needs_setup", lastError: null },
-    create: { userId: user.id, provider: "mac_whatsapp", secretRef: await keyRef(key), state: "needs_setup" },
+    create: { userId: user.id, provider, secretRef: await keyRef(key), state: "needs_setup" },
   });
   revalidatePath("/settings");
   return { ok: true, key };

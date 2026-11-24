@@ -13,6 +13,7 @@ import { fmtDate, relativeHe } from "@/lib/utils";
 const PROVIDER_META: Record<string, { title: string; desc: string; icon: React.ReactNode }> = {
   mock_whatsapp: { title: "וואטסאפ — דמו (קבצי דוגמה)", desc: "מדמה קליטת הודעות מקבצים ב-fixtures/whatsapp. אין חיבור לחשבון אמיתי.", icon: <FlaskConical size={20} /> },
   mock_gmail: { title: "Gmail — דמו (קבצי דוגמה)", desc: "מדמה קליטת מיילים מקבצים ב-fixtures/gmail. אין חיבור לחשבון אמיתי.", icon: <FlaskConical size={20} /> },
+  make: { title: "מיילים דרך Make", desc: "תרחיש ב-Make מזהה מייל חדש מבעל דירה, מריץ שלב AI שמחלץ את הפרטים ושולח את התוצאה לאתר. האתר מאמת את התוצאה בסכימה ומפעיל את כללי העסק. נקלטות רק כתובות שאישרתם.", icon: <Mail size={20} /> },
   mac_whatsapp: { title: "וואטסאפ דרך סוכן במק", desc: "סוכן קטן על המק שלכם קורא את מסד הנתונים המקומי של WhatsApp Desktop (אפליקציה רשמית, קריאה בלבד) ושולח לכאן רק שיחות שאישרתם. שני הצדדים של השיחה, השלמה אוטומטית כשהמק נדלק, ללא מכשיר מקושר נוסף.", icon: <Laptop size={20} /> },
   circles: { title: "וואטסאפ דרך Circles", desc: "חיבור ישיר ל-API של Circles עם מפתח אישי. קריאה בלבד; נקראות רק שיחות שאישרתם.", icon: <MessageCircle size={20} /> },
   gmail: { title: "Gmail (OAuth)", desc: "חיבור רשמי ל-Gmail בהרשאת קריאה בלבד (gmail.readonly). נקראים רק מיילים מכתובות שאישרתם.", icon: <Mail size={20} /> },
@@ -33,7 +34,7 @@ export default async function SettingsPage() {
     prisma.ingestionRun.findMany({ where: { userId: user.id }, orderBy: { startedAt: "desc" }, take: 8 }),
   ]);
   const candOpts = candidates.map((c) => ({ id: c.id, label: c.apartment.address }));
-  const order = ["mock_whatsapp", "mac_whatsapp", "circles", "mock_gmail", "gmail"];
+  const order = ["mock_whatsapp", "mac_whatsapp", "circles", "mock_gmail", "make", "gmail"];
   const sorted = [...connections].sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
 
   return (
@@ -57,12 +58,12 @@ export default async function SettingsPage() {
           const meta = PROVIDER_META[c.provider];
           const isMock = c.provider.startsWith("mock");
           const health = parseJson<{ chats?: { externalChatId: string; title: string; access?: string }[]; note?: string; lastReportAt?: string }>(c.health, {});
-          const isPush = c.provider === "mac_whatsapp";
+          const isPush = c.provider === "mac_whatsapp" || c.provider === "make";
           const reportAgeMs = ageMs(health.lastReportAt);
           const gmailConfigured = GmailProvider.isConfigured();
           const canSync = isMock || (c.provider === "circles" && Boolean(c.secretRef || process.env.CIRCLES_API_KEY)) || (c.provider === "gmail" && gmailConfigured && Boolean(c.secretRef));
           const state = isPush
-            ? (!c.secretRef ? "disconnected" : reportAgeMs == null ? "needs_setup" : reportAgeMs < 5 * 60_000 ? "connected" : "offline")
+            ? (!c.secretRef ? "disconnected" : reportAgeMs == null ? "needs_setup" : c.provider === "make" || reportAgeMs < 5 * 60_000 ? "connected" : "offline")
             : c.provider === "gmail" && !gmailConfigured ? "needs_setup" : c.provider === "circles" && !c.secretRef && !process.env.CIRCLES_API_KEY ? "disconnected" : c.state;
           return (
             <Card key={c.id} className="fade-up">
@@ -84,7 +85,7 @@ export default async function SettingsPage() {
                     </details>
                   </div>
                 )}
-                {isPush && <AgentKeyPanel hasKey={Boolean(c.secretRef)} lastReportAt={health.lastReportAt ?? null} agentNote={health.note ?? null} />}
+                {isPush && <AgentKeyPanel provider={c.provider === "make" ? "make" : "mac_whatsapp"} hasKey={Boolean(c.secretRef)} lastReportAt={health.lastReportAt ?? null} agentNote={health.note ?? null} />}
                 {c.provider === "gmail" && (
                   <div className="text-sm text-ink-700 rounded-xl bg-ivory-100 p-3 space-y-1">
                     <p>{gmailConfigured ? "פרטי לקוח OAuth מוגדרים. השלמת ההתחברות דורשת אישור Google בחלון נפרד (זרימת OAuth מתועדת ב-docs/INTEGRATIONS.md)." : "דורש הגדרה: יש להגדיר GOOGLE_CLIENT_ID ו-GOOGLE_CLIENT_SECRET בקובץ .env (Google Cloud Console → OAuth client, scope gmail.readonly)."}</p>

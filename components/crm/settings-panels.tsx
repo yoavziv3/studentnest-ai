@@ -123,23 +123,34 @@ export function MarkReadButton() {
   return <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(() => { markNotificationsReadAction(); })}>סימון הכל כנקרא</Button>;
 }
 
-export function AgentKeyPanel({ hasKey, lastReportAt, agentNote }: { hasKey: boolean; lastReportAt: string | null; agentNote: string | null }) {
+export function AgentKeyPanel({ hasKey, lastReportAt, agentNote, provider = "mac_whatsapp" }: { hasKey: boolean; lastReportAt: string | null; agentNote: string | null; provider?: "mac_whatsapp" | "make" }) {
   const [pending, start] = useTransition();
   const [key, setKey] = useState<string | null>(null);
   return (
     <div className="space-y-3 text-sm">
       <div className="rounded-xl bg-ivory-100 p-3 text-ink-700 space-y-1">
-        <p>{lastReportAt ? <>דיווח אחרון מהסוכן: <b>{fmtDate(lastReportAt)}</b>{agentNote ? <span className="text-ink-500 ltr"> · {agentNote}</span> : null}</> : "הסוכן עדיין לא דיווח."}</p>
-        <p className="text-xs text-ink-500">הסוכן רץ על המק שלכם וקורא את מסד הנתונים המקומי של WhatsApp Desktop (קריאה בלבד). נשלחות רק השיחות שהגדרתם בו, ומעובדות רק אלה שאישרתם כאן.</p>
+        <p>{lastReportAt ? <>{provider === "make" ? "הודעה אחרונה מ-Make" : "דיווח אחרון מהסוכן"}: <b>{fmtDate(lastReportAt)}</b>{agentNote ? <span className="text-ink-500 ltr"> · {agentNote}</span> : null}</> : "הסוכן עדיין לא דיווח."}</p>
+        <p className="text-xs text-ink-500">{provider === "make" ? "תרחיש ב-Make מזהה מייל חדש מבעל דירה, מריץ שלב AI שמחלץ את הפרטים, ושולח את התוצאה לכאן. נקלטות רק כתובות שאישרתם." : "הסוכן רץ על המק שלכם וקורא את מסד הנתונים המקומי של WhatsApp Desktop (קריאה בלבד). נשלחות רק השיחות שהגדרתם בו, ומעובדות רק אלה שאישרתם כאן."}</p>
       </div>
       {key ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
-          <p className="font-medium">המפתח נוצר. הוא מוצג פעם אחת בלבד — העתיקו אותו ל-<span className="ltr font-mono">mac-agent/config.json</span>:</p>
+          <p className="font-medium">המפתח נוצר. הוא מוצג פעם אחת בלבד — העתיקו אותו {provider === "make" ? <>לכותרת <span className="ltr font-mono">Authorization: Bearer …</span> במודול ה-HTTP של Make</> : <>ל-<span className="ltr font-mono">mac-agent/config.json</span></>}:</p>
           <code className="block ltr select-all break-all rounded-lg bg-white px-3 py-2 font-mono text-xs border border-amber-200">{key}</code>
         </div>
       ) : (
-        <Button size="sm" variant={hasKey ? "secondary" : "primary"} disabled={pending} onClick={() => start(async () => { const r = await generateAgentKeyAction(); if ("key" in r && r.key) setKey(r.key); })}><KeyRound size={14} /> {hasKey ? "יצירת מפתח חדש (מבטל את הקודם)" : "יצירת מפתח לסוכן"}</Button>
+        <Button size="sm" variant={hasKey ? "secondary" : "primary"} disabled={pending} onClick={() => start(async () => { const r = await generateAgentKeyAction(provider); if ("key" in r && r.key) setKey(r.key); })}><KeyRound size={14} /> {hasKey ? "יצירת מפתח חדש (מבטל את הקודם)" : "יצירת מפתח לסוכן"}</Button>
       )}
+      {provider === "make" ? (
+        <details className="text-xs text-ink-500">
+          <summary className="cursor-pointer text-forest-700">הוראות חיבור ל-Make</summary>
+          <ol className="list-decimal pr-5 mt-1 space-y-1">
+            <li>צרו מפתח כאן והעתיקו אותו.</li>
+            <li>ב-Make: Gmail Watch emails, ואחריו מודול AI שמחלץ את הפרטים, ואחריו HTTP Make a request.</li>
+            <li>כתובת: <span className="ltr font-mono">POST /api/ingest/webhook</span>, כותרת Authorization עם המפתח, גוף JSON לפי docs/MAKE.md.</li>
+            <li>הריצו פעם אחת וראו כאן את המייל; אשרו את הכתובת של בעל הדירה אם היא לא מופיעה אוטומטית.</li>
+          </ol>
+        </details>
+      ) : (
       <details className="text-xs text-ink-500">
         <summary className="cursor-pointer text-forest-700">הוראות התקנה על המק (4 צעדים)</summary>
         <ol className="list-decimal pr-5 mt-1 space-y-1">
@@ -149,6 +160,7 @@ export function AgentKeyPanel({ hasKey, lastReportAt, agentNote }: { hasKey: boo
           <li>הריצו <span className="ltr font-mono">mac-agent/install.sh</span>. הסוכן יתחיל לדווח כל דקה; אשרו כאן את השיחות שהוא גילה.</li>
         </ol>
       </details>
+      )}
     </div>
   );
 }

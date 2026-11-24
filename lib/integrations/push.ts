@@ -17,6 +17,8 @@ export const PushPayloadSchema = z.object({
     body: z.string().min(1).max(20000),
     sentAt: z.string().datetime({ offset: true }),
     subject: z.string().nullable().optional(),
+    extraction: z.unknown().optional(),
+    extractedBy: z.string().max(200).nullable().optional(),
   })).max(2000),
 });
 export type PushPayload = z.infer<typeof PushPayloadSchema>;
@@ -26,12 +28,14 @@ export type PushPayload = z.infer<typeof PushPayloadSchema>;
  * (allowlist → dedupe → link → analyze → rules → audit) applies unchanged. Live data, pushed by the agent.
  */
 export class PushProvider implements IMessageProvider {
-  readonly id = "mac_whatsapp" as const;
-  readonly kind = "whatsapp" as const;
   readonly mode = "live" as const;
   notAllowlisted: string[] = [];
 
-  constructor(private payload: PushPayload) {}
+  constructor(
+    private payload: PushPayload,
+    readonly id: "mac_whatsapp" | "make" = "mac_whatsapp",
+    readonly kind: "whatsapp" | "email" = "whatsapp",
+  ) {}
 
   async checkHealth(): Promise<ProviderHealth> {
     return { ok: true, state: "connected", note: `${this.payload.agent}${this.payload.host ? ` @ ${this.payload.host}` : ""}` };

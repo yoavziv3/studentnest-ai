@@ -7,7 +7,8 @@ import { PROMPT_VERSION, SYSTEM_PROMPT, buildUserPrompt, type PromptContext } fr
 export type AiMode = "live" | "mock";
 
 export interface AnalyzeResult {
-  mode: AiMode;
+  /** "external" = the extraction was produced upstream (e.g. in a Make scenario) and validated here. */
+  mode: AiMode | "external";
   modelVersion: string;
   promptVersion: string;
   raw: string;

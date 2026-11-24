@@ -54,6 +54,7 @@ Deploy with `npm run cf:deploy`.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — modules, data model, AI vs deterministic split, diagram
 - [docs/API.md](docs/API.md) — HTTP endpoints and the integration contracts for the other modules
 - [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) — Circles (WhatsApp) findings, Instinct feasibility, Gmail setup
+- [docs/MAKE.md](docs/MAKE.md) — Make scenario: landlord e-mails with an AI step, into the CRM
 - [docs/MAC_AGENT.md](docs/MAC_AGENT.md) — live WhatsApp ingestion from the official Mac app (no linked device)
 - [docs/SECURITY.md](docs/SECURITY.md) — consent, secrets, privacy, risks
 - [docs/TESTING.md](docs/TESTING.md) — tests, demo runs, manual QA checklist
