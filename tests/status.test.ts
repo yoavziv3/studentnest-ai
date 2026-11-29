@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CANDIDATE_STATUSES, isForwardTransition, isValidStatus, STATUS_LABELS_HE } from "@/lib/crm/status";
+import { BOARD_COLUMNS, CANDIDATE_STATUSES, initialStatus, isForwardTransition, isValidStatus, STATUS_LABELS_HE } from "@/lib/crm/status";
 import { normalizePhone, normalizeEmail } from "@/lib/crm/phone";
 
 describe("status enum", () => {
@@ -27,5 +27,13 @@ describe("identity normalization", () => {
   it("normalizes emails", () => {
     expect(normalizeEmail(" Dana.Levi@Example.com ")).toBe("dana.levi@example.com");
     expect(normalizeEmail("nope")).toBeNull();
+  });
+
+  it("a card without a real phone starts before SAVED, and gaining one is a forward move", () => {
+    expect(initialStatus(null)).toBe("NEEDS_CONTACT");
+    expect(initialStatus("+972501234567")).toBe("SAVED");
+    expect(BOARD_COLUMNS[0]).toBe("NEEDS_CONTACT");
+    expect(isForwardTransition("NEEDS_CONTACT", "SAVED")).toBe(true);
+    expect(isForwardTransition("CONTACTED", "NEEDS_CONTACT")).toBe(false);
   });
 });

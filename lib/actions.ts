@@ -5,7 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { changeStatus, createTask, logAudit, resolveProposal } from "@/lib/crm/service";
-import { CandidateStatusSchema } from "@/lib/crm/status";
+import { CandidateStatusSchema, initialStatus } from "@/lib/crm/status";
 import { normalizeEmail, normalizePhone } from "@/lib/crm/phone";
 import { runIngestion } from "@/lib/ingestion/pipeline";
 import { encryptSecret } from "@/lib/integrations/secrets";
@@ -42,7 +42,7 @@ export async function createCandidateAction(fd: FormData) {
   if (!parsed.success) return { error: "נא לבדוק את השדות: " + parsed.error.issues.map((i) => i.path.join(".")).join(", ") };
   const d = parsed.data;
   const apt = await prisma.apartment.create({ data: { address: d.address, neighborhood: d.neighborhood, monthlyRent: d.monthlyRent, roomCount: d.roomCount, sqm: d.sqm, furnished: d.furnished ?? false, listingSource: d.listingSource, listingUrl: d.listingUrl || null, description: d.description, imageUrl: d.imageUrl || null } });
-  const cand = await prisma.candidate.create({ data: { userId: user.id, apartmentId: apt.id, status: "SAVED", notes: d.notes, contacts: { create: { name: d.landlordName, phoneE164: normalizePhone(d.landlordPhone), email: normalizeEmail(d.landlordEmail) } } } });
+  const cand = await prisma.candidate.create({ data: { userId: user.id, apartmentId: apt.id, status: initialStatus(normalizePhone(d.landlordPhone)), notes: d.notes, contacts: { create: { name: d.landlordName, phoneE164: normalizePhone(d.landlordPhone), email: normalizeEmail(d.landlordEmail) } } } });
   await logAudit(cand.id, "user", "candidate", "הדירה נוספה למעקב");
   revalidatePath("/apartments");
   redirect(`/apartments/${cand.id}`);
@@ -62,6 +62,8 @@ export async function updateCandidateAction(candidateId: string, fd: FormData) {
   if (contact) await prisma.landlordContact.update({ where: { id: contact.id }, data: cdata });
   else await prisma.landlordContact.create({ data: { ...cdata, candidateId: cand.id } });
   await logAudit(cand.id, "user", "candidate", "פרטי הדירה עודכנו ידנית");
+  // The real phone number arrived: the card leaves "before first contact" on its own.
+  if (cand.status === "NEEDS_CONTACT" && cdata.phoneE164) await changeStatus({ userId: user.id, candidateId: cand.id, to: "SAVED", actor: "system", reason: "הוזן טלפון של בעל הדירה" });
   revalidatePath(`/apartments/${cand.id}`);
   revalidatePath("/apartments");
   return { ok: true };

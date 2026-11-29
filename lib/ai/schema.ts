@@ -57,7 +57,7 @@ export const NextActionSchema = z.object({
 export const ExtractionSchema = z.object({
   summary_he: z.string().describe("One or two Hebrew sentences summarizing what the sender said. Never add facts not in the message."),
   detected_intent: z.enum(INTENTS),
-  proposed_status: CandidateStatusSchema.nullable().describe(
+  proposed_status: CandidateStatusSchema.exclude(["NEEDS_CONTACT"]).nullable().describe(
     "Suggested pipeline status. VIEWING_PROPOSED when a time is offered; VIEWING_CONFIRMED ONLY when the sender explicitly confirms a previously agreed time.",
   ),
   facts: z.array(FactSchema),

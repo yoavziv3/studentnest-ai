@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "StudentNest – איסוף מודעות",
+  "description": "קורא מודעות דירה מקבוצות פייסבוק ומחיפושי יד2 שהגדרתם, ושולח אותן לתרחיש איתור הדירות.",
+  "version": "0.2.0",
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications"
+  ],
+  "host_permissions": [
+    "https://www.facebook.com/*",
+    "https://www.yad2.co.il/*",
+    "https://*.make.com/*"
+  ],
+  "icons": {
+    "128": "icon.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "StudentNest – איסוף מודעות"
+  },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.facebook.com/*",
+        "https://www.yad2.co.il/realestate/*"
+      ],
+      "js": [
+        "lib.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

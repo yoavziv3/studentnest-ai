@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { analyzeMessage, type AnalyzeResult } from "@/lib/ai/analyze";
 import { AnalysisOutputSchema, ExtractionSchema, type Extraction } from "@/lib/ai/schema";
-import { isForwardTransition, STATUS_LABELS_HE, type CandidateStatus } from "@/lib/crm/status";
+import { isForwardTransition, PRE_CONTACT_STATUSES, STATUS_LABELS_HE, type CandidateStatus } from "@/lib/crm/status";
 import { changeStatus, createTask, logAudit, notify, type ProposalPayload } from "@/lib/crm/service";
 import { normalizeEmail, normalizePhone } from "@/lib/crm/phone";
 import { providerForConnection, type IMessageProvider, type ProviderMessage } from "@/lib/integrations";
@@ -130,9 +130,9 @@ export async function runIngestion(opts: {
         // Deterministic rule: the student wrote to the landlord → the candidate is at least CONTACTED.
         if (convo.candidateId) {
           const cand = await prisma.candidate.findUnique({ where: { id: convo.candidateId }, select: { status: true } });
-          if (cand && cand.status === "SAVED") {
+          if (cand && PRE_CONTACT_STATUSES.includes(cand.status as CandidateStatus)) {
             await changeStatus({ userId: opts.userId, candidateId: convo.candidateId, to: "CONTACTED", actor: "system", reason: "נשלחה הודעה לבעל הדירה", evidenceMessageId: stored.id });
-            push("auto-apply", "status SAVED -> CONTACTED (outbound message)", m.externalId);
+            push("auto-apply", `status ${cand.status} -> CONTACTED (outbound message)`, m.externalId);
           }
         }
         push("store", `stored outbound ${m.externalId} (not analyzed)`, m.externalId);

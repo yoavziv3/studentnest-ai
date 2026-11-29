@@ -64,6 +64,28 @@ describe("listing intake from the discovery process", () => {
   });
 });
 
+describe("first stage depends on having a real phone number", () => {
+  it("a listing without a usable phone starts in NEEDS_CONTACT, and the first outbound message moves it to CONTACTED", async () => {
+    const r = await intakeListing(USER, { ...listing, address: "וינגייט 5", contact_name: "רון", contact_phone: null });
+    if (!r.ok) throw new Error("intake failed");
+    const added = await addLeadToPipeline(USER, r.leadId);
+    if ("error" in added) throw new Error(added.error);
+    const cand = await prisma.candidate.findUniqueOrThrow({ where: { id: added.candidateId }, include: { contacts: true } });
+    expect(cand.status).toBe("NEEDS_CONTACT");
+    expect(cand.contacts[0]).toMatchObject({ name: "רון", phoneE164: null });
+
+    // the student got the real number, wrote on WhatsApp, and the Mac agent delivered that message
+    const { runIngestion } = await import("@/lib/ingestion/pipeline");
+    const { PushProvider } = await import("@/lib/integrations/push");
+    const conn = await prisma.connection.findUniqueOrThrow({ where: { userId_provider: { userId: USER, provider: "mac_whatsapp" } } });
+    const chat = "972541112233@s.whatsapp.net";
+    await prisma.chatAllowlist.create({ data: { connectionId: conn.id, externalChatId: chat, label: "רון", candidateId: cand.id } });
+    const payload = { agent: "test", chats: [], messages: [{ externalChatId: chat, chatTitle: "רון", counterpartPhone: "+972541112233", externalId: "out-1", direction: "outbound" as const, senderLabel: "אני", body: "היי רון, ראיתי את המודעה על הדירה בוינגייט", sentAt: "2026-11-29T10:00:00+02:00" }] };
+    await runIngestion({ userId: USER, connectionId: conn.id, trigger: "push", provider: new PushProvider(payload), ignoreCursor: true });
+    expect((await prisma.candidate.findUniqueOrThrow({ where: { id: cand.id } })).status).toBe("CONTACTED");
+  });
+});
+
 describe("POST /api/integrations/listings/intake", () => {
   const call = (key: string | null, body: unknown) => POST(new Request("http://x/api/integrations/listings/intake", { method: "POST", headers: { "content-type": "application/json", ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: JSON.stringify(body) }));
 

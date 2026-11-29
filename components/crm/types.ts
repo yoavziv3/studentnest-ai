@@ -7,6 +7,7 @@ export interface CandidateCardData {
   roomCount: number | null;
   sqm: number | null;
   imageUrl: string | null;
+  listingUrl: string | null;
   landlordName: string | null;
   viewingAt: string | null;
   viewingConfirmed: boolean;

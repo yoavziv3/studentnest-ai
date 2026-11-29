@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { BedDouble, Ruler, CalendarClock, ClipboardCheck, Sparkles, MessageSquareText, GripVertical, MessageCircle, Home } from "lucide-react";
+import { BedDouble, Ruler, CalendarClock, ClipboardCheck, Sparkles, MessageSquareText, GripVertical, MessageCircle, Home, PhoneOff } from "lucide-react";
 import { ChatModal } from "./chat-modal";
 import { fmtDate, fmtMoney, cn, relativeHe } from "@/lib/utils";
 import { Badge } from "@/components/ui";
@@ -27,6 +27,12 @@ export function CandidateCard({ c, dragging, handleProps }: { c: CandidateCardDa
           {c.roomCount != null && <span className="flex items-center gap-1"><BedDouble size={13} /> <span className="ltr">{c.roomCount}</span> חדרים</span>}
           {c.sqm != null && <span className="flex items-center gap-1"><Ruler size={13} /> <span className="ltr">{c.sqm}</span> מ״ר</span>}
         </div>
+      )}
+      {c.status === "NEEDS_CONTACT" && (
+        <p className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+          <PhoneOff size={13} className="mt-0.5 shrink-0" />
+          <span>אין עדיין טלפון של בעל הדירה. {c.listingUrl ? <a href={c.listingUrl} target="_blank" rel="noreferrer" className="font-medium underline">פתחו את המודעה</a> : "פנו לבעל הדירה"}, צרו קשר ראשון והזינו את המספר בכרטיס.</span>
+        </p>
       )}
       {c.lastSummary && (
         <p className="mt-2.5 flex items-start gap-1.5 rounded-lg bg-ivory-100 px-2 py-1.5 text-xs text-ink-700 line-clamp-2"><MessageSquareText size={13} className="mt-0.5 shrink-0 text-forest-600" />{c.lastSummary}</p>

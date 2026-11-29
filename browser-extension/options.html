@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head><meta charset="utf-8"><title>StudentNest – הגדרות איסוף מודעות</title><link rel="stylesheet" href="ui.css"></head>
+<body><main>
+  <h1>איסוף מודעות ל-StudentNest</h1>
+  <p class="sub">התוסף קורא רק את העמודים שתגדירו כאן, ושולח כל מודעה חדשה לתרחיש איתור הדירות.</p>
+
+  <section>
+    <h2>לאן לשלוח</h2>
+    <label for="webhookUrl">כתובת ה-webhook של תרחיש האיתור ב-Make</label>
+    <input id="webhookUrl" type="url" dir="ltr" placeholder="https://hook.us2.make.com/…">
+    <p class="hint">הכתובת נשמרת רק בדפדפן הזה. כל מודעה נשלחת כ-<span dir="ltr">listing_text</span>, כמו בבדיקות הידניות.</p>
+  </section>
+
+  <section>
+    <h2>מאיפה לקרוא</h2>
+    <div id="sources"></div>
+    <div class="row" style="margin-top:10px">
+      <div style="flex:3 1 260px"><input id="newUrl" type="url" dir="ltr" placeholder="https://www.facebook.com/groups/…  או  https://www.yad2.co.il/realestate/rent?…"></div>
+      <div style="flex:0 0 auto"><button id="add" class="ghost">הוספה</button></div>
+    </div>
+    <p id="addMsg" class="hint"></p>
+    <p class="hint">פייסבוק: כתובת של קבוצה. יד2: עמוד תוצאות של חיפוש השכרה, אחרי שבחרתם את הסינונים. "ביקור אוטומטי" פותח את העמוד לבד ברקע; בלעדיו המודעות נאספות רק כשאתם גולשים בעמוד בעצמכם.</p>
+  </section>
+
+  <section>
+    <h2>ביקורים אוטומטיים</h2>
+    <div class="row">
+      <div><label for="facebookVisitsPerDay">פייסבוק, פעמים ביום</label><input id="facebookVisitsPerDay" type="number" min="1" max="6"></div>
+      <div><label for="yad2VisitsPerDay">יד2, פעמים ביום</label><input id="yad2VisitsPerDay" type="number" min="1" max="12"></div>
+      <div><label for="activeFromHour">משעה</label><input id="activeFromHour" type="number" min="0" max="23"></div>
+      <div><label for="activeToHour">עד שעה</label><input id="activeToHour" type="number" min="1" max="24"></div>
+    </div>
+    <p class="hint">הביקורים מפוזרים בשעות האלה בזמנים משתנים. דורש ש-Chrome יהיה פתוח. אם פייסבוק או יד2 מציגים מסך אימות, האיסוף נעצר ומתקבלת התראה.</p>
+  </section>
+
+  <section>
+    <h2>מה נשלח</h2>
+    <label for="dailyCap">מכסה יומית של מודעות</label>
+    <input id="dailyCap" type="number" min="1" max="200" style="max-width:140px">
+    <p class="hint">כל מודעה צורכת כמה פעולות וקריאת AI בתרחיש ב-Make, אז המכסה שומרת על התקציב החודשי שם.</p>
+    <label class="check"><input id="yad2Contact" type="checkbox"> <span>ביד2, לפתוח כל מודעה חדשה בלשונית רקע כדי לקרוא את שם איש הקשר ומספר הוואטסאפ. בלי זה מודעות מיד2 נשלחות בלי טלפון.</span></label>
+    <label class="check"><input id="onlyListings" type="checkbox"> <span>בפייסבוק, לשלוח רק פוסטים שנראים כמו דירה להשכרה (לדלג על "מחפש/ת דירה", שאלות ופרסומות)</span></label>
+    <label class="check"><input id="expandSeeMore" type="checkbox"> <span>בפייסבוק, לפתוח "עוד" בפוסטים ארוכים כדי לקרוא את כל הטקסט. בלי זה פוסטים ארוכים נשלחים קטועים, לרוב בלי הטלפון.</span></label>
+  </section>
+
+  <div class="btns"><button id="save">שמירה</button><span id="saved" class="ok"></span></div>
+</main><script src="lib.js"></script><script src="options.js"></script></body>
+</html>

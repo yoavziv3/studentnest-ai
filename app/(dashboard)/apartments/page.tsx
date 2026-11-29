@@ -18,7 +18,7 @@ export default async function ApartmentsPage() {
   const data: CandidateCardData[] = cands.map((c) => {
     const last = c.analyses[0]?.output ? (JSON.parse(c.analyses[0].output) as { summary_he?: string }) : null;
     return {
-      id: c.id, status: c.status, address: c.apartment.address, neighborhood: c.apartment.neighborhood, monthlyRent: c.apartment.monthlyRent, roomCount: c.apartment.roomCount, sqm: c.apartment.sqm, imageUrl: c.apartment.imageUrl,
+      id: c.id, status: c.status, address: c.apartment.address, neighborhood: c.apartment.neighborhood, monthlyRent: c.apartment.monthlyRent, roomCount: c.apartment.roomCount, sqm: c.apartment.sqm, imageUrl: c.apartment.imageUrl, listingUrl: c.apartment.listingUrl,
       landlordName: c.contacts[0]?.name ?? null, viewingAt: c.viewingAt?.toISOString() ?? null, viewingConfirmed: c.viewingConfirmed, openTasks: c.tasks.length, pendingProposals: c.proposals.length, lastSummary: last?.summary_he ?? null, updatedAt: c.updatedAt.toISOString(),
       messageCount: c.conversations.reduce((n, cv) => n + cv._count.messages, 0),
       lastMessageAt: c.conversations.flatMap((cv) => cv.messages).sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime())[0]?.sentAt.toISOString() ?? null,

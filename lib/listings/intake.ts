@@ -2,6 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { logAudit } from "@/lib/crm/service";
 import { normalizePhone } from "@/lib/crm/phone";
+import { initialStatus } from "@/lib/crm/status";
 import { coerceExtraction } from "@/lib/integrations/push";
 
 /**
@@ -115,7 +116,7 @@ export function leadNotes(d: LeadDetails): string | null {
   return lines.length ? `מתוך המודעה:\n${lines.join("\n")}` : null;
 }
 
-/** The student chose this listing: create the apartment, the SAVED card and the landlord contact. Idempotent. */
+/** The student chose this listing: create the apartment, the card (SAVED, or NEEDS_CONTACT without a real phone) and the landlord contact. Idempotent. */
 export async function addLeadToPipeline(userId: string, leadId: string): Promise<{ candidateId: string } | { error: string }> {
   const lead = await prisma.listingLead.findFirst({ where: { id: leadId, userId } });
   if (!lead) return { error: "המודעה לא נמצאה" };
@@ -137,7 +138,7 @@ export async function addLeadToPipeline(userId: string, leadId: string): Promise
   });
   const cand = await prisma.candidate.create({
     data: {
-      userId, apartmentId: apt.id, status: "SAVED", notes: leadNotes(details),
+      userId, apartmentId: apt.id, status: initialStatus(phone), notes: leadNotes(details),
       contacts: lead.contactName || phone ? { create: { name: lead.contactName ?? "בעל הדירה", phoneE164: phone } } : undefined,
     },
   });

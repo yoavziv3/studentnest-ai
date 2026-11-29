@@ -12,6 +12,10 @@ discovery scenario, "New Apartment" route ──► HTTP: POST /api/integrations
 A delivered listing is only a **lead**. No card exists until the student adds it; «לא רלוונטי» hides it.
 Once a card has the landlord's phone, the Mac agent finds the WhatsApp chat by that number on its own.
 
+## Where listings come from
+The scenario's webhook can be fed by hand, or by the Chrome extension in [`browser-extension/`](../browser-extension/README.md),
+which reads configured Facebook groups and Yad2 searches in the student's own browser.
+
 ## What to add in the discovery scenario
 One module, on the *New Apartment* route after **Google Sheets → Add a Row** (so duplicates never reach the site):
 
