@@ -80,7 +80,7 @@ describe("first stage depends on having a real phone number", () => {
     const conn = await prisma.connection.findUniqueOrThrow({ where: { userId_provider: { userId: USER, provider: "mac_whatsapp" } } });
     const chat = "972541112233@s.whatsapp.net";
     await prisma.chatAllowlist.create({ data: { connectionId: conn.id, externalChatId: chat, label: "רון", candidateId: cand.id } });
-    const payload = { agent: "test", chats: [], messages: [{ externalChatId: chat, chatTitle: "רון", counterpartPhone: "+972541112233", externalId: "out-1", direction: "outbound" as const, senderLabel: "אני", body: "היי רון, ראיתי את המודעה על הדירה בוינגייט", sentAt: "2026-11-29T10:00:00+02:00" }] };
+    const payload = { agent: "test", chats: [], messages: [{ externalChatId: chat, chatTitle: "רון", counterpartPhone: "+972541112233", externalId: "out-1", direction: "outbound" as const, senderLabel: "אני", body: "היי רון, ראיתי את המודעה על הדירה בוינגייט", sentAt: new Date(Date.now() - 60 * 60_000).toISOString() }] }; // recent: the 12-hour no-reply rule must not kick in
     await runIngestion({ userId: USER, connectionId: conn.id, trigger: "push", provider: new PushProvider(payload), ignoreCursor: true });
     expect((await prisma.candidate.findUniqueOrThrow({ where: { id: cand.id } })).status).toBe("CONTACTED");
   });

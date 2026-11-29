@@ -26,9 +26,9 @@ Assumptions: one run ≈ 3 inbound messages; prompt ≈ 900 input tokens (cached
 
 | Model | Input $/MTok | Output $/MTok | ≈ cost / message | ≈ 100 runs (300 msgs) |
 |---|---|---|---|---|
-| claude-opus-5-5 (default) | 4.00 | 20.00 | $0.011 | **≈ $3.3** |
+| claude-opus-5-5 | 4.00 | 20.00 | $0.011 | ≈ $3.3 |
 | claude-sonnet-5-5 | 2.00 | 10.00 | $0.005 | ≈ $1.6 |
-| claude-haiku-5-5 | 0.10 | 0.50 | $0.0003 | ≈ $0.08 |
+| claude-haiku-5-5 (default) | 0.10 | 0.50 | $0.0003 | **≈ $0.08** |
 
 Infra: SQLite/Next.js on a small VM ≈ $0–5/month; Circles Plus $14.90/month per user if more than 2 chats
 are needed; Gmail API free within quota. MOCK mode costs nothing.

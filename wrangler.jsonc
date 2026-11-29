@@ -10,7 +10,7 @@
   ],
   "vars": {
     "APP_TIMEZONE": "Asia/Jerusalem",
-    "ANTHROPIC_MODEL": "claude-opus-5-5",
+    "ANTHROPIC_MODEL": "claude-haiku-5-5",
     "CIRCLES_BASE_URL": "https://app.usecircles.app"
   },
   "observability": { "enabled": true }

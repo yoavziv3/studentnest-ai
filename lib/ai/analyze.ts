@@ -24,7 +24,7 @@ export function aiMode(): AiMode {
 }
 
 export function aiModel(): string {
-  return process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+  return process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
 }
 
 

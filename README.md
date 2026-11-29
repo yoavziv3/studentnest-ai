@@ -42,7 +42,7 @@ npm test                                           # vitest: rules + end-to-end 
 ```
 
 Set `ANTHROPIC_API_KEY` in `.env` to switch the pipeline from **MOCK** (recorded fixtures) to a **live**
-model call (`ANTHROPIC_MODEL`, default `claude-opus-5-5`). The UI shows which mode is active.
+model call (`ANTHROPIC_MODEL`, default `claude-haiku-5-5`; set it to `claude-sonnet-5-5` or `claude-opus-5-5` for a stronger model). The UI shows which mode is active.
 
 ## Live deployment
 
