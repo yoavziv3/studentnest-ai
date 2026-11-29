@@ -101,9 +101,15 @@ dialog::backdrop { background: rgba(11, 42, 34, 0.45); backdrop-filter: blur(2px
 .range-slider input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgb(74 168 138 / 0.45); }
 
 /* Listing map (components/discover/listing-map.tsx) */
-.map-pin { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); white-space: nowrap; padding: 3px 9px; border-radius: 999px; background: #fff; color: var(--color-forest-800); border: 2px solid var(--color-forest-700); font: 700 12px/1.3 inherit; box-shadow: 0 2px 6px rgb(18 62 50 / 0.3); cursor: pointer; direction: ltr; }
-.map-pin::after { content: ""; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); border: 6px solid transparent; border-bottom: 0; border-top-color: var(--color-forest-700); }
-.map-pin.added { background: var(--color-forest-100); }
-.map-pin.on { background: var(--color-forest-800); color: #fff; }
-.map-uni { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); white-space: nowrap; padding: 4px 10px; border-radius: 10px; background: var(--color-forest-800); color: #fff; font: 600 12px/1.3 inherit; box-shadow: 0 0 0 3px #fff, 0 2px 8px rgb(0 0 0 / 0.25); }
+.map-pin { position: absolute; left: 0; top: 0; transform: translate(-50%, calc(-100% + 7px)); display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; }
+.map-pin .tag { white-space: nowrap; padding: 3px 10px; border-radius: 999px; background: #fff; color: var(--color-ink-900); border: 1px solid var(--color-ivory-300); font: 700 12px/1.3 inherit; box-shadow: 0 2px 6px rgb(18 62 50 / 0.22); direction: ltr; }
+.map-pin .dot { width: 14px; height: 14px; border-radius: 999px; background: var(--color-forest-500, #2f8a6e); border: 2.5px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
+.map-pin.added .dot { background: var(--color-amber-500, #d97706); }
+.map-pin.on .tag { background: var(--color-forest-800); color: #fff; border-color: var(--color-forest-800); }
+.map-pin.on .dot { width: 18px; height: 18px; background: var(--color-forest-800); }
+.map-uni { position: absolute; left: 0; top: 0; transform: translate(-50%, -24px); display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; }
+.map-uni .badge { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 999px; background: var(--color-forest-800); color: #fff; box-shadow: 0 0 0 4px #fff, 0 0 0 7px rgb(27 82 67 / 0.25), 0 4px 12px rgb(0 0 0 / 0.3); }
+.map-uni .name { padding: 3px 9px; border-radius: 9px; background: rgb(255 255 255 / 0.96); color: var(--color-forest-900, #0e3329); font: 700 12px/1.25 inherit; text-align: center; white-space: nowrap; box-shadow: 0 1px 5px rgb(0 0 0 / 0.2); }
+.map-ring-label { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); white-space: nowrap; padding: 1px 8px; border-radius: 999px; background: var(--color-forest-700); color: #fff; font: 600 11px/1.5 inherit; }
 .leaflet-container { font-family: inherit; background: #eef1ea; }
+.leaflet-tile-pane { filter: grayscale(1) contrast(0.62) brightness(1.2) sepia(0.22) hue-rotate(50deg); }

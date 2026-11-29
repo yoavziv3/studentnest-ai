@@ -15,7 +15,7 @@ async function render() {
   for (const e of log.slice(0, 12)) {
     const li = document.createElement("li"); if (e.level === "error") li.className = "err";
     const t = document.createElement("time"); t.textContent = new Date(e.t).toLocaleString("he-IL", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
-    li.append(t, e.text); ul.append(li);
+    li.append(t, " ", e.text); ul.append(li);
   }
 }
 
@@ -29,7 +29,7 @@ $("count").onclick = async () => { const r = await ask("count"); $("result").tex
 $("collect").onclick = async () => {
   $("collect").disabled = true; $("result").textContent = "אוסף וגולל, זה לוקח כחצי דקה…";
   const r = await ask("collectNow");
-  $("result").textContent = r.error ?? (r.blocked ? "העמוד מציג מסך אימות, האיסוף נעצר." : `נמצאו ${r.found} מודעות, ${r.queued} נבדקו לשליחה. הפירוט ביומן למטה.`);
+  $("result").textContent = r.error ?? (r.blocked ? "העמוד מציג מסך אימות, האיסוף נעצר." : `נמצאו ${r.found} מודעות בעמוד, מתוכן ${r.queued} שעוד לא נבדקו. מה שנשלח מופיע ביומן למטה.`);
   $("collect").disabled = false; render();
 };
 $("options").onclick = () => chrome.runtime.openOptionsPage();

@@ -15,6 +15,9 @@ your Chrome (your session) ──► content script reads posts on configured pa
 1. Chrome → `chrome://extensions` → turn on **Developer mode** → **Load unpacked** → choose this folder.
 2. Open the extension's **הגדרות** (options): paste the webhook URL of the discovery scenario, add the Facebook group
    URLs and the Yad2 search URL, choose which ones get automatic visits, save.
+   Instead of typing the webhook, you can put it in `config.local.json` in this folder (git-ignored):
+   `{"webhookUrl": "https://hook…make.com/…", "dailyCap": 3, "sources": [{"url": "…", "auto": false}]}`. It is read when
+   the extension loads; each part is used only while the settings page has no value for it.
 3. Open one of the pages and press **כמה מודעות בעמוד?** in the popup. A number above zero means the page is read correctly.
 
 ## Modes

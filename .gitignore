@@ -50,3 +50,6 @@ next-env.d.ts
 /mac-agent/config.json
 /mac-agent/state.json
 /mac-agent/agent.log
+
+# Chrome extension: local webhook address (secret of the Make account)
+browser-extension/config.local.json

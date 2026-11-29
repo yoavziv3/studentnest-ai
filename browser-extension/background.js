@@ -80,6 +80,7 @@ async function nextDetail() {
   const queue = await get("detailQueue", []);
   const open = await get("detailTabs", {});
   if (!queue.length || Object.keys(open).length) return;
+  if ((await todayCounter()).count >= cfg.dailyCap) return; // the rest of the queue waits for tomorrow
   const item = queue[0];
   try {
     const tab = await chrome.tabs.create({ url: item.url, active: false });
@@ -96,9 +97,11 @@ async function finishDetail(tabId, contact) {
   const queue = await get("detailQueue", []);
   const idx = queue.findIndex((q) => q.key === entry.key);
   if (idx < 0) return;
-  const [item] = queue.splice(idx, 1);
-  await set("detailQueue", queue);
+  // Send first and only then drop it from the queue, so the daily budget never sees a moment with the item counted nowhere.
+  const item = queue[idx];
   const ok = await sendOne("yad2", { ...item, contact: contact || undefined });
+  const after = await get("detailQueue", []);
+  await set("detailQueue", after.filter((q) => q.key !== entry.key));
   if (ok) await log(contact?.phone ? `נשלחה מודעה מיד2 עם איש קשר${contact.name ? ` (${contact.name})` : ""}` : "נשלחה מודעה מיד2 בלי טלפון: בעמוד המודעה אין כפתור וואטסאפ");
   await sleep(4000 + Math.random() * 5000);
   nextDetail();
@@ -169,8 +172,36 @@ async function tick() {
   }
 }
 
+/**
+ * Optional local file next to the extension (git-ignored): {"webhookUrl": "...", "dailyCap": 3}.
+ * It fills in the webhook only while none is set, so the address never has to live in the repository
+ * and a value saved on the settings page always wins.
+ */
+async function applyLocalConfig() {
+  try {
+    const res = await fetch(chrome.runtime.getURL("config.local.json"));
+    if (!res.ok) return;
+    const local = await res.json();
+    const cfg = await getConfig();
+    const next = { ...cfg };
+    const notes = [];
+    if (!cfg.webhookUrl && typeof local.webhookUrl === "string" && /^https:\/\/[^/]+\.make\.com\//.test(local.webhookUrl)) {
+      next.webhookUrl = local.webhookUrl;
+      if (Number.isInteger(local.dailyCap) && local.dailyCap > 0) next.dailyCap = Math.min(200, local.dailyCap);
+      notes.push(`כתובת ה-webhook נטענה מקובץ ההגדרות המקומי; מכסה יומית: ${next.dailyCap}`);
+    }
+    if (!cfg.sources.length && Array.isArray(local.sources)) {
+      next.sources = local.sources.filter((x) => x && typeof x.url === "string" && L.kindOf(x.url)).map((x) => ({ url: x.url, auto: Boolean(x.auto) }));
+      if (next.sources.length) notes.push(`${next.sources.length} עמודים נטענו מקובץ ההגדרות המקומי`);
+    }
+    if (!notes.length) return;
+    await set("config", next);
+    for (const n of notes) await log(n);
+  } catch { /* no local file: nothing to do */ }
+}
+
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === "tick") tick(); });
-const arm = () => chrome.alarms.create("tick", { periodInMinutes: 5 });
+const arm = () => { chrome.alarms.create("tick", { periodInMinutes: 5 }); applyLocalConfig(); };
 chrome.runtime.onInstalled.addListener(arm);
 chrome.runtime.onStartup.addListener(arm);
 chrome.tabs.onRemoved.addListener(async (tabId) => {

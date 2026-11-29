@@ -200,7 +200,7 @@ export function ListingSearch({ leads }: { leads: LeadView[] }) {
 
       <section className="lg:col-span-5">
         <div className="card fade-up sticky top-24 flex h-[420px] flex-col overflow-hidden lg:h-[calc(100vh-9rem)] lg:min-h-[560px]">
-          <div className="min-h-0 flex-1"><ListingMap leads={shown} selectedId={selectedId} onSelect={pick} /></div>
+          <div className="min-h-0 flex-1"><ListingMap leads={shown} selectedId={selectedId} onSelect={pick} radiusKm={f.maxDistanceKm ?? 1} /></div>
           <p className="border-t border-ivory-300 bg-white px-4 py-2 text-xs text-ink-500">
             {pendingGeo && geoStalled ? "חלק מהכתובות עוד לא אותרו במפה; ננסה שוב בכניסה הבאה. " : pendingGeo ? "מאתר כתובות במפה… " : <>במפה <span className="ltr">{onMap}</span> מתוך <span className="ltr">{shown.length}</span> הדירות שברשימה.{shown.length > onMap && " השאר לא אותרו לפי הכתובת."} </>}המיקום הוא לפי הרחוב, לא לפי מספר הבית.
           </p>
