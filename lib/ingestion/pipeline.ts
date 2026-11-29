@@ -5,6 +5,7 @@ import { isForwardTransition, STATUS_LABELS_HE, type CandidateStatus } from "@/l
 import { changeStatus, createTask, logAudit, notify, type ProposalPayload } from "@/lib/crm/service";
 import { normalizeEmail, normalizePhone } from "@/lib/crm/phone";
 import { providerForConnection, type IMessageProvider, type ProviderMessage } from "@/lib/integrations";
+import { coerceExtraction } from "@/lib/integrations/push";
 
 export interface IngestionSummary {
   runId: string;
@@ -143,10 +144,11 @@ export async function runIngestion(opts: {
         ? await prisma.candidate.findUnique({ where: { id: convo.candidateId }, include: { apartment: true, contacts: true } })
         : null;
       const history = await prisma.message.findMany({ where: { conversationId: convo.id, id: { not: stored.id } }, orderBy: { sentAt: "desc" }, take: 6 });
-      const external = m.extraction ? ExtractionSchema.safeParse(m.extraction) : null;
+      const upstream = coerceExtraction(m.extraction);
+      const external = upstream ? ExtractionSchema.safeParse(upstream) : null;
       if (external && !external.success) push("analyze", `extraction from ${m.extractedBy ?? "upstream"} failed validation; falling back to the site analyzer`, m.externalId);
       const analysis: AnalyzeResult = external?.success
-        ? { mode: "external", modelVersion: m.extractedBy ?? "external", promptVersion: "external", raw: JSON.stringify(m.extraction), parsed: external.data, validationErrors: null, latencyMs: 0 }
+        ? { mode: "external", modelVersion: m.extractedBy ?? "external", promptVersion: "external", raw: typeof m.extraction === "string" ? m.extraction : JSON.stringify(m.extraction), parsed: external.data, validationErrors: null, latencyMs: 0 }
         : await analyzeMessage({
         candidate: candidate
           ? { id: candidate.id, address: candidate.apartment.address, monthlyRent: candidate.apartment.monthlyRent, roomCount: candidate.apartment.roomCount, status: candidate.status, landlordName: candidate.contacts[0]?.name ?? "לא ידוע", viewingAt: candidate.viewingAt?.toISOString() ?? null }

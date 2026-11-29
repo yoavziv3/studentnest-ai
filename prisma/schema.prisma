@@ -21,6 +21,7 @@ model User {
   sessions      Session[]
   notifications Notification[]
   ingestionRuns IngestionRun[]
+  listingLeads  ListingLead[]
 }
 
 model Session {
@@ -254,4 +255,32 @@ model IngestionRun {
   failures    String?  // JSON array
   latencyMs   Int?
   log         String?  // JSON array of step entries
+}
+
+/// A listing delivered by the apartment-discovery process (Make). It stays here until the student
+/// adds it to the pipeline (creating Apartment + Candidate) or dismisses it.
+model ListingLead {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dedupeKey    String   // "url:<source_url>" or "addr:<normalized address>|<phone>"
+  source       String?
+  sourceUrl    String?
+  address      String
+  city         String?
+  monthlyRent  Int?
+  roomCount    Float?
+  sqm          Int?
+  furnished    Boolean?
+  contactName  String?
+  contactPhone String?  // E.164 when parseable, otherwise as received
+  details      String?  // JSON: floor, pets_allowed, shelter_available, brokerage_fee, available_from, distance_to_university_minutes, features
+  description  String?
+  state        String   @default("new") // new | added | dismissed
+  candidateId  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, state])
 }

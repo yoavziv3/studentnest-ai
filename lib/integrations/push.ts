@@ -5,7 +5,7 @@ import type { FetchNewOptions, FetchNewResult, IMessageProvider, ProviderChat, P
 export const PushPayloadSchema = z.object({
   agent: z.string().min(1).max(100),
   host: z.string().max(200).optional(),
-  chats: z.array(z.object({ externalChatId: z.string().min(1), title: z.string().min(1), counterpartPhone: z.string().nullable().optional(), counterpartEmail: z.string().nullable().optional() })).max(500),
+  chats: z.array(z.object({ externalChatId: z.string().min(1), title: z.string().min(1), counterpartPhone: z.string().nullable().optional(), counterpartEmail: z.string().nullable().optional() })).max(500).default([]),
   messages: z.array(z.object({
     externalChatId: z.string().min(1),
     chatTitle: z.string().min(1),
@@ -22,6 +22,18 @@ export const PushPayloadSchema = z.object({
   })).max(2000),
 });
 export type PushPayload = z.infer<typeof PushPayloadSchema>;
+
+/**
+ * No-code tools (Make) hand over the model's answer as text, sometimes wrapped in a ```json fence.
+ * Turn that into an object; anything unparseable is returned unchanged so schema validation rejects it
+ * and the site analyzer takes over.
+ */
+export function coerceExtraction(x: unknown): unknown {
+  if (typeof x !== "string") return x;
+  const a = x.indexOf("{"), b = x.lastIndexOf("}");
+  if (a < 0 || b <= a) return x;
+  try { return JSON.parse(x.slice(a, b + 1)); } catch { return x; }
+}
 
 /**
  * PushProvider wraps one webhook delivery as an IMessageProvider so the standard ingestion pipeline

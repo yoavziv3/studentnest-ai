@@ -1,0 +1,54 @@
+# Apartment discovery (process 1) → CRM (process 2)
+
+The discovery process is a separate Make scenario owned by another team member (webhook → OpenAI extraction →
+Parse JSON → Data Store de-duplication → Google Sheets). This document is the interface between it and the CRM.
+
+```
+discovery scenario, "New Apartment" route ──► HTTP: POST /api/integrations/listings/intake ──► «דירות חדשות» on the site
+                                                                                               │ student clicks «הוסף למעקב»
+                                                                                               ▼
+                                                                          Apartment + Candidate (SAVED) + landlord contact
+```
+A delivered listing is only a **lead**. No card exists until the student adds it; «לא רלוונטי» hides it.
+Once a card has the landlord's phone, the Mac agent finds the WhatsApp chat by that number on its own.
+
+## What to add in the discovery scenario
+One module, on the *New Apartment* route after **Google Sheets → Add a Row** (so duplicates never reach the site):
+
+**HTTP → Make a request**
+| Field | Value |
+|---|---|
+| URL | `https://studentnest-ai.yoavziv3.workers.dev/api/integrations/listings/intake` |
+| Method | POST |
+| Header | `Authorization` = `Bearer sna_…` (created on the site: Settings → **איתור דירות**, shown once) |
+| Body content type | `application/json` |
+| Body input method | Data structure with a single text field `listing`, mapped to the OpenAI module's **Result** (`{{4.result}}`) |
+
+Using a data structure (not a hand-typed JSON string) matters: Make then escapes quotes and line breaks in the
+listing text. The site parses the model's answer itself, so no field-by-field mapping is needed.
+Cost: one extra Make operation per new listing.
+
+## Contract
+Request: `{ "listing": <object or JSON text> }` in the scenario's own `ApartmentExtraction` shape:
+`source, source_url, address, city, monthly_rent, rooms, size_sqm, floor, furnished, pets_allowed,
+shelter_available, brokerage_fee, available_from, distance_to_university_minutes, contact_name, contact_phone,
+features[], description`. Only `address` is required; unknown values stay `null`; booleans must be real booleans.
+
+| Response | Meaning |
+|---|---|
+| `200 {ok, lead_id, created: true, state: "new"}` | stored as a new lead |
+| `200 {…, created: false, state}` | already delivered before; nothing changed (`state` = `new`, `added` or `dismissed`) |
+| `401` | missing or wrong key (keys for message ingestion are not accepted here, and vice versa) |
+| `422 {issues}` | not JSON, no address, or a wrong type (for example `brokerage_fee: 0`) |
+
+## What the site does (deterministic)
+- **De-duplication:** by `source_url` when present, otherwise normalized address + phone, the same idea as the
+  scenario's Data Store key.
+- **Phone:** normalized to E.164 (`0531234567` → `+972531234567`). A number that does not parse is kept as text,
+  flagged on the lead, and not attached to the card.
+- **Fields without a column** (floor, pets, shelter, brokerage, move-in date, distance, features) become note lines
+  on the card under «מתוך המודעה».
+- Adding a lead twice returns the same card.
+
+Code: `lib/listings/intake.ts`, `app/api/integrations/listings/intake/route.ts`, `components/crm/leads-inbox.tsx`;
+tests in `tests/listings.test.ts`.

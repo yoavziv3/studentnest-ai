@@ -2,7 +2,7 @@
  * Emit an idempotent SQL seed for Cloudflare D1 from the local (seeded) SQLite DB.
  * Dates are written as ISO strings with +00:00 offset — the representation @prisma/adapter-d1 uses —
  * so seeded rows and rows written by the Worker share one format.
- * Usage: npm run db:seed && npx tsx scripts/seed-sql.ts > migrations/seed.sql
+ * Usage: npm run db:seed && npx tsx scripts/seed-sql.ts > d1-seed/seed.sql
  */
 import { prisma } from "@/lib/db";
 

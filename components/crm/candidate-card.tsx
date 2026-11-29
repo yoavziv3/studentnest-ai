@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { BedDouble, Ruler, CalendarClock, ClipboardCheck, Sparkles, MessageSquareText, GripVertical, MessageCircle } from "lucide-react";
+import { BedDouble, Ruler, CalendarClock, ClipboardCheck, Sparkles, MessageSquareText, GripVertical, MessageCircle, Home } from "lucide-react";
 import { ChatModal } from "./chat-modal";
 import { fmtDate, fmtMoney, cn, relativeHe } from "@/lib/utils";
 import { Badge } from "@/components/ui";
@@ -12,7 +12,7 @@ export function CandidateCard({ c, dragging, handleProps }: { c: CandidateCardDa
   return (
     <div className={cn("card p-3 overflow-hidden transition-shadow", dragging && "shadow-soft ring-2 ring-forest-300 rotate-[0.5deg]")}>
       <div className="flex gap-3">
-        <img src={c.imageUrl ?? ""} alt="" className="h-[4.75rem] w-[4.75rem] shrink-0 rounded-lg object-cover bg-sage-200" />
+        {c.imageUrl ? <img src={c.imageUrl} alt="" className="h-[4.75rem] w-[4.75rem] shrink-0 rounded-lg object-cover bg-sage-200" /> : <div className="h-[4.75rem] w-[4.75rem] shrink-0 rounded-lg bg-sage-200 grid place-items-center text-forest-700"><Home size={22} /></div>}
         <div className="min-w-0 flex-1 overflow-hidden">
           <div className="flex items-start justify-between gap-1">
             <Link href={`/apartments/${c.id}`} className="font-semibold leading-tight hover:text-forest-700 line-clamp-2 break-words">{c.address}</Link>

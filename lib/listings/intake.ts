@@ -1,0 +1,147 @@
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { logAudit } from "@/lib/crm/service";
+import { normalizePhone } from "@/lib/crm/phone";
+import { coerceExtraction } from "@/lib/integrations/push";
+
+/**
+ * Output contract of the apartment-discovery process (Make scenario "POC BGU YMM", data structure
+ * ApartmentExtraction). Field names are theirs on purpose: the scenario forwards its AI answer unchanged.
+ * Missing information arrives as null; nothing here is guessed.
+ */
+const num = z.number().finite().nullable().optional();
+const bool = z.boolean().nullable().optional();
+const text = z.string().trim().max(5000).nullable().optional();
+export const ListingExtractionSchema = z.object({
+  source: text,
+  source_url: text,
+  address: z.string().trim().min(2).max(300),
+  city: text,
+  monthly_rent: num,
+  rooms: num,
+  size_sqm: num,
+  floor: num,
+  furnished: bool,
+  pets_allowed: bool,
+  shelter_available: bool,
+  brokerage_fee: bool,
+  available_from: text,
+  distance_to_university_minutes: num,
+  contact_name: text,
+  contact_phone: text,
+  features: z.array(z.string()).nullable().optional(),
+  description: z.string().max(20000).nullable().optional(),
+});
+export type ListingExtraction = z.infer<typeof ListingExtractionSchema>;
+
+/** `listing` may be the parsed object or the model's answer as text (what Make's AI module returns). */
+export const ListingIntakeSchema = z.object({ listing: z.unknown() });
+
+export interface LeadDetails {
+  floor?: number | null;
+  pets_allowed?: boolean | null;
+  shelter_available?: boolean | null;
+  brokerage_fee?: boolean | null;
+  available_from?: string | null;
+  distance_to_university_minutes?: number | null;
+  features?: string[];
+}
+
+const normAddress = (a: string) => a.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Same idea as the discovery process's own key (address|phone); a listing URL wins when there is one. */
+export function leadDedupeKey(x: Pick<ListingExtraction, "source_url" | "address" | "contact_phone">): string {
+  if (x.source_url) return `url:${x.source_url.trim()}`;
+  const phone = normalizePhone(x.contact_phone) ?? (x.contact_phone ?? "").replace(/\D/g, "");
+  return `addr:${normAddress(x.address)}|${phone}`;
+}
+
+const positiveInt = (n: number | null | undefined) => (typeof n === "number" && n > 0 ? Math.round(n) : null);
+
+export type IntakeResult =
+  | { ok: true; leadId: string; created: boolean; state: string }
+  | { ok: false; issues: { path: string; message: string }[] };
+
+/** Validate one delivered listing and store it as a lead. Re-delivery of the same listing changes nothing. */
+export async function intakeListing(userId: string, listing: unknown): Promise<IntakeResult> {
+  const parsed = ListingExtractionSchema.safeParse(coerceExtraction(listing));
+  if (!parsed.success) return { ok: false, issues: parsed.error.issues.slice(0, 8).map((i) => ({ path: i.path.join("."), message: i.message })) };
+  const x = parsed.data;
+  const dedupeKey = leadDedupeKey(x);
+  const existing = await prisma.listingLead.findUnique({ where: { userId_dedupeKey: { userId, dedupeKey } } });
+  if (existing) return { ok: true, leadId: existing.id, created: false, state: existing.state };
+  const details: LeadDetails = {
+    floor: x.floor ?? null,
+    pets_allowed: x.pets_allowed ?? null,
+    shelter_available: x.shelter_available ?? null,
+    brokerage_fee: x.brokerage_fee ?? null,
+    available_from: x.available_from ?? null,
+    distance_to_university_minutes: x.distance_to_university_minutes ?? null,
+    features: x.features ?? [],
+  };
+  const lead = await prisma.listingLead.create({
+    data: {
+      userId, dedupeKey,
+      source: x.source ?? null,
+      sourceUrl: x.source_url ?? null,
+      address: x.address,
+      city: x.city ?? null,
+      monthlyRent: positiveInt(x.monthly_rent),
+      roomCount: typeof x.rooms === "number" && x.rooms > 0 ? x.rooms : null,
+      sqm: positiveInt(x.size_sqm),
+      furnished: x.furnished ?? null,
+      contactName: x.contact_name ?? null,
+      contactPhone: normalizePhone(x.contact_phone) ?? x.contact_phone ?? null,
+      details: JSON.stringify(details),
+      description: x.description ?? null,
+    },
+  });
+  return { ok: true, leadId: lead.id, created: true, state: lead.state };
+}
+
+const yesNo = (v: boolean | null | undefined, yes: string, no: string) => (v === true ? yes : v === false ? no : null);
+
+/** Facts that have no column on the apartment become readable note lines on the card. */
+export function leadNotes(d: LeadDetails): string | null {
+  const lines = [
+    d.floor != null ? `קומה: ${d.floor === 0 ? "קרקע" : d.floor}` : null,
+    d.available_from ? `כניסה: ${d.available_from}` : null,
+    d.distance_to_university_minutes != null ? `מרחק מהאוניברסיטה: ${d.distance_to_university_minutes} דקות` : null,
+    yesNo(d.pets_allowed, "מותר בעלי חיים", "אסור בעלי חיים"),
+    yesNo(d.shelter_available, "יש מקלט/ממ״ד", "אין מקלט/ממ״ד"),
+    yesNo(d.brokerage_fee, "כרוך בדמי תיווך", "ללא תיווך"),
+    d.features?.length ? `מאפיינים: ${d.features.join(", ")}` : null,
+  ].filter(Boolean);
+  return lines.length ? `מתוך המודעה:\n${lines.join("\n")}` : null;
+}
+
+/** The student chose this listing: create the apartment, the SAVED card and the landlord contact. Idempotent. */
+export async function addLeadToPipeline(userId: string, leadId: string): Promise<{ candidateId: string } | { error: string }> {
+  const lead = await prisma.listingLead.findFirst({ where: { id: leadId, userId } });
+  if (!lead) return { error: "המודעה לא נמצאה" };
+  if (lead.state === "added" && lead.candidateId) return { candidateId: lead.candidateId };
+  const details = JSON.parse(lead.details ?? "{}") as LeadDetails;
+  const phone = normalizePhone(lead.contactPhone);
+  const apt = await prisma.apartment.create({
+    data: {
+      address: lead.address,
+      city: lead.city ?? undefined,
+      monthlyRent: lead.monthlyRent,
+      roomCount: lead.roomCount,
+      sqm: lead.sqm,
+      furnished: lead.furnished ?? false,
+      listingSource: lead.source ?? "איתור דירות",
+      listingUrl: lead.sourceUrl,
+      description: lead.description,
+    },
+  });
+  const cand = await prisma.candidate.create({
+    data: {
+      userId, apartmentId: apt.id, status: "SAVED", notes: leadNotes(details),
+      contacts: lead.contactName || phone ? { create: { name: lead.contactName ?? "בעל הדירה", phoneE164: phone } } : undefined,
+    },
+  });
+  await prisma.listingLead.update({ where: { id: lead.id }, data: { state: "added", candidateId: cand.id } });
+  await logAudit(cand.id, "user", "candidate", "הדירה נוספה למעקב מתוך מודעה שהגיעה מתהליך איתור הדירות", { leadId: lead.id, phoneRecognized: Boolean(phone) });
+  return { candidateId: cand.id };
+}

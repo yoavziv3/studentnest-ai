@@ -1,10 +1,10 @@
-import { Settings, MessageCircle, Mail, Bot, Laptop, ShieldCheck, Bell, Link2, Activity, Sparkles, FlaskConical } from "lucide-react";
+import { Settings, Search, MessageCircle, Mail, Bot, Laptop, ShieldCheck, Bell, Link2, Activity, Sparkles, FlaskConical } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { prisma, parseJson } from "@/lib/db";
 import { PageHeader } from "@/components/layout/page-header";
 import { ModeBadge } from "@/components/layout/mode-badge";
 import { Card, CardHeader, CardBody, Badge } from "@/components/ui";
-import { AgentKeyPanel, AllowlistEditor, CirclesKeyForm, DisconnectButton, MarkReadButton, ReviewQueue, SyncControls } from "@/components/crm/settings-panels";
+import { AgentKeyPanel, ListingsKeyPanel, AllowlistEditor, CirclesKeyForm, DisconnectButton, MarkReadButton, ReviewQueue, SyncControls } from "@/components/crm/settings-panels";
 import { INSTINCT_STATUS } from "@/lib/integrations/instinct";
 import { GmailProvider } from "@/lib/integrations/gmail";
 import { aiMode, aiModel } from "@/lib/ai/analyze";
@@ -35,7 +35,9 @@ export default async function SettingsPage() {
   ]);
   const candOpts = candidates.map((c) => ({ id: c.id, label: c.apartment.address }));
   const order = ["mock_whatsapp", "mac_whatsapp", "circles", "mock_gmail", "make", "gmail"];
-  const sorted = [...connections].sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
+  const listingsConn = connections.find((c) => c.provider === "listings");
+  const listingsHealth = parseJson<{ lastReportAt?: string }>(listingsConn?.health ?? null, {});
+  const sorted = connections.filter((c) => c.provider !== "listings").sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
 
   return (
     <div className="space-y-6">
@@ -101,6 +103,11 @@ export default async function SettingsPage() {
             </Card>
           );
         })}
+
+        <Card className="fade-up">
+          <CardHeader icon={<Search size={20} />} title={<span className="flex items-center gap-2">איתור דירות (תהליך 1) <ModeBadge state={!listingsConn?.secretRef ? "disconnected" : listingsHealth.lastReportAt ? "connected" : "needs_setup"} /></span>} subtitle="תרחיש האיתור ב-Make שולח לכאן כל דירה חדשה שחילץ ממודעה. המודעות מופיעות תחת «דירות חדשות» בעמוד הדירות, וכרטיס נוצר רק כשאתם בוחרים להוסיף דירה למעקב." />
+          <CardBody><ListingsKeyPanel hasKey={Boolean(listingsConn?.secretRef)} lastReportAt={listingsHealth.lastReportAt ?? null} /></CardBody>
+        </Card>
 
         <Card className="fade-up">
           <CardHeader icon={<Bot size={20} />} title={<span className="flex items-center gap-2">Instinct (עוזר וואטסאפ) <ModeBadge state="unsupported" /></span>} subtitle="סנכרון CRM אוטומטי דרך Instinct אינו נתמך" />

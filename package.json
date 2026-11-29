@@ -18,8 +18,8 @@
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf:migrate": "wrangler d1 migrations apply DB --remote",
-    "cf:seed": "wrangler d1 execute DB --remote --file migrations/seed.sql",
-    "cf:seed-sql": "tsx scripts/seed-sql.ts > migrations/seed.sql"
+    "cf:seed": "wrangler d1 execute DB --remote --file d1-seed/seed.sql",
+    "cf:seed-sql": "tsx scripts/seed-sql.ts > d1-seed/seed.sql"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",

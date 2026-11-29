@@ -164,3 +164,30 @@ export function AgentKeyPanel({ hasKey, lastReportAt, agentNote, provider = "mac
     </div>
   );
 }
+
+export function ListingsKeyPanel({ hasKey, lastReportAt }: { hasKey: boolean; lastReportAt: string | null }) {
+  const [pending, start] = useTransition();
+  const [key, setKey] = useState<string | null>(null);
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="rounded-xl bg-ivory-100 p-3 text-ink-700">{lastReportAt ? <>מודעה אחרונה התקבלה: <b>{fmtDate(lastReportAt)}</b></> : "עדיין לא התקבלה מודעה."}</p>
+      {key ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+          <p className="font-medium">המפתח נוצר. הוא מוצג פעם אחת בלבד — העתיקו אותו לכותרת <span className="ltr font-mono">Authorization: Bearer …</span> במודול ה-HTTP של תרחיש האיתור:</p>
+          <code className="block ltr select-all break-all rounded-lg bg-white px-3 py-2 font-mono text-xs border border-amber-200">{key}</code>
+        </div>
+      ) : (
+        <Button size="sm" variant={hasKey ? "secondary" : "primary"} disabled={pending} onClick={() => start(async () => { const r = await generateAgentKeyAction("listings"); if ("key" in r && r.key) setKey(r.key); })}><KeyRound size={14} /> {hasKey ? "יצירת מפתח חדש (מבטל את הקודם)" : "יצירת מפתח"}</Button>
+      )}
+      <details className="text-xs text-ink-500">
+        <summary className="cursor-pointer text-forest-700">הוראות חיבור לתרחיש האיתור ב-Make</summary>
+        <ol className="list-decimal pr-5 mt-1 space-y-1">
+          <li>צרו מפתח כאן והעתיקו אותו.</li>
+          <li>בתרחיש, במסלול של דירה חדשה אחרי Add a Row: הוסיפו HTTP → Make a request.</li>
+          <li>כתובת: <span className="ltr font-mono">POST /api/integrations/listings/intake</span>, כותרת Authorization עם המפתח.</li>
+          <li>גוף JSON עם שדה אחד, <span className="ltr font-mono">listing</span>, שממופה לתשובת מודול ה-AI. פירוט מלא ב-docs/LISTINGS.md.</li>
+        </ol>
+      </details>
+    </div>
+  );
+}

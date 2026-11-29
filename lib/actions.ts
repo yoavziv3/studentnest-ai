@@ -258,9 +258,9 @@ export async function markNotificationsReadAction() {
   return { ok: true };
 }
 
-export async function generateAgentKeyAction(provider: "mac_whatsapp" | "make" = "mac_whatsapp") {
+export async function generateAgentKeyAction(provider: "mac_whatsapp" | "make" | "listings" = "mac_whatsapp") {
   const user = await requireUser();
-  if (provider !== "mac_whatsapp" && provider !== "make") return { error: "provider לא תקין" };
+  if (provider !== "mac_whatsapp" && provider !== "make" && provider !== "listings") return { error: "provider לא תקין" };
   const { newAgentKey, keyRef } = await import("@/lib/integrations/agent-key");
   const key = newAgentKey();
   await prisma.connection.upsert({
@@ -270,4 +270,20 @@ export async function generateAgentKeyAction(provider: "mac_whatsapp" | "make" =
   });
   revalidatePath("/settings");
   return { ok: true, key };
+}
+
+/** «דירות חדשות»: the student picks a delivered listing; only then a CRM card exists. */
+export async function addLeadAction(leadId: string) {
+  const user = await requireUser();
+  const { addLeadToPipeline } = await import("@/lib/listings/intake");
+  const r = await addLeadToPipeline(user.id, leadId);
+  revalidatePath("/apartments");
+  return r;
+}
+
+export async function dismissLeadAction(leadId: string) {
+  const user = await requireUser();
+  await prisma.listingLead.updateMany({ where: { id: leadId, userId: user.id, state: "new" }, data: { state: "dismissed" } });
+  revalidatePath("/apartments");
+  return { ok: true };
 }

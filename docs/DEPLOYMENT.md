@@ -12,7 +12,7 @@ SQLite file — `lib/db/index.ts` picks the D1 binding when it runs inside the W
 npx wrangler login
 npx wrangler d1 create studentnest-ai          # id goes into wrangler.jsonc → d1_databases[0].database_id
 npm run cf:migrate                             # applies migrations/*.sql to the remote D1
-npm run db:seed && npm run cf:seed-sql         # local seed → migrations/seed.sql (ISO dates)
+npm run db:seed && npm run cf:seed-sql         # local seed → d1-seed/seed.sql (ISO dates)
 npm run cf:seed                                # loads the seed into D1 (INSERT OR IGNORE)
 openssl rand -hex 32 | npx wrangler secret put SECRETS_KEY
 ```

@@ -1,0 +1,92 @@
+{
+  "name": "StudentNest – landlord email to CRM",
+  "flow": [
+    {
+      "id": 1,
+      "module": "gateway:CustomWebHook",
+      "version": 1,
+      "parameters": {
+        "hook": "<YOUR_WEBHOOK_ID>",
+        "maxResults": 1
+      },
+      "mapper": {},
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "ai-tools:Ask",
+      "version": 2,
+      "parameters": {
+        "makeConnectionId": "<YOUR_AI_PROVIDER_CONNECTION_ID>",
+        "model": "global.anthropic.claude-haiku-5-5"
+      },
+      "mapper": {
+        "input": "You analyze one e-mail from a landlord to a student apartment-hunter in Be'er Sheva. Return ONLY a JSON object, no markdown, with keys: summary_he (1-2 Hebrew sentences, no facts not in the mail), detected_intent (one of VIEWING_PROPOSAL, VIEWING_CONFIRMATION, VIEWING_CANCELLED, AVAILABLE, UNAVAILABLE, PRICE_OR_TERMS, NEGOTIATION, CONTRACT_SENT, QUESTION, GREETING_OR_SMALLTALK, OTHER), proposed_status (one of VIEWING_PROPOSED, VIEWING_CONFIRMED, NEGOTIATING, CONTRACT_RECEIVED, UNAVAILABLE, or null; VIEWING_CONFIRMED only if the landlord explicitly confirms an already agreed time), facts (array of {field: viewing_time|monthly_rent|deposit|extra_charges|availability_date|availability|contract_length_months|furnished|other, value: text, evidence_quote: verbatim quote}), next_actions (array of {title_he, due_at ISO8601 or null}), confidence (0..1), needs_human_review (boolean), review_reason_he (string or null).\n\nE-mail subject: {{1.subject}}\nFrom: {{1.from_name}}\nBody:\n{{1.body}}"
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 3,
+      "module": "http:MakeRequest",
+      "version": 4,
+      "parameters": {
+        "authenticationType": "noAuth"
+      },
+      "mapper": {
+        "url": "https://studentnest-ai.yoavziv3.workers.dev/api/ingest/webhook",
+        "method": "post",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer <sna_ KEY FROM SETTINGS>"
+          }
+        ],
+        "contentType": "json",
+        "inputMethod": "dataStructure",
+        "bodyDataStructure": "<YOUR_DATA_STRUCTURE_ID>",
+        "dataStructureBodyContent": {
+          "agent": "make/landlord-email",
+          "messages": [
+            {
+              "externalChatId": "{{1.from_email}}",
+              "chatTitle": "{{1.from_name}}",
+              "counterpartEmail": "{{1.from_email}}",
+              "externalId": "{{1.id}}",
+              "direction": "inbound",
+              "senderLabel": "{{1.from_name}}",
+              "subject": "{{1.subject}}",
+              "body": "{{1.body}}",
+              "sentAt": "{{1.date}}",
+              "extractedBy": "make/claude-haiku-5-5",
+              "extraction": "{{2.answer}}"
+            }
+          ]
+        },
+        "parseResponse": true,
+        "stopOnHttpError": true,
+        "allowRedirects": true,
+        "shareCookies": false,
+        "requestCompressedContent": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 600,
+          "y": 0
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "version": 1
+  }
+}

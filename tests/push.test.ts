@@ -115,4 +115,26 @@ describe("Make path: pre-computed extraction + email auto-approval", () => {
     const run = await prisma.analysisRun.findFirstOrThrow({ where: { message: { externalId: "make-gmail-2" } } });
     expect(run.mode).toBe("mock");
   });
+
+  it("accepts the model answer as text (code fence included), which is what Make's AI module returns", async () => {
+    const conn = await prisma.connection.findUniqueOrThrow({ where: { userId_provider: { userId: USER, provider: "make" } } });
+    const text = "```json\n" + JSON.stringify({ ...extraction, proposed_status: null, detected_intent: "QUESTION" }) + "\n```";
+    const payload = mk({ externalId: "make-gmail-3", extraction: text, extractedBy: "make/text-answer" });
+    const s = await runIngestion({ userId: USER, connectionId: conn.id, trigger: "push", provider: new PushProvider(payload, "make", "email"), ignoreCursor: true });
+    expect(s.failures).toHaveLength(0);
+    const run = await prisma.analysisRun.findFirstOrThrow({ where: { message: { externalId: "make-gmail-3" } } });
+    expect(run.mode).toBe("external");
+    expect(run.validated).toBe(true);
+  });
+
+  it("text that is not JSON falls back to the site analyzer, and `chats` may be omitted", async () => {
+    const conn = await prisma.connection.findUniqueOrThrow({ where: { userId_provider: { userId: USER, provider: "make" } } });
+    const { chats: _omit, ...noChats } = mk({ externalId: "make-gmail-4", extraction: "sorry, I cannot help with that", extractedBy: "make/refusal" });
+    void _omit;
+    const parsed = PushPayloadSchema.parse(noChats);
+    expect(parsed.chats).toEqual([]);
+    await runIngestion({ userId: USER, connectionId: conn.id, trigger: "push", provider: new PushProvider(parsed, "make", "email"), ignoreCursor: true });
+    const run = await prisma.analysisRun.findFirstOrThrow({ where: { message: { externalId: "make-gmail-4" } } });
+    expect(run.mode).toBe("mock");
+  });
 });
