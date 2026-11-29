@@ -1,5 +1,6 @@
 import { normalizePhone } from "@/lib/crm/phone";
 import type { LeadDetails } from "@/lib/listings/intake";
+import { kmFromUniversity } from "@/lib/geo/geocode";
 
 /** A delivered listing as the UI shows it (plain data, safe to pass to client components). */
 export interface LeadView {
@@ -17,7 +18,14 @@ export interface LeadView {
   petsAllowed: boolean | null;
   shelter: boolean | null;
   brokerageFee: boolean | null;
+  /** Minutes to the university as the listing itself states them (shown as a tag only). */
   distanceMinutes: number | null;
+  lat: number | null;
+  lng: number | null;
+  /** Straight-line distance from the university, computed from the street-level position. Null when the address was not located. */
+  distanceKm: number | null;
+  /** The position lookup has not completed yet (new lead, or the geocoder was unreachable). */
+  geoPending: boolean;
   contactName: string | null;
   contactPhone: string | null;
   phoneRecognized: boolean;
@@ -29,7 +37,7 @@ export interface LeadView {
 interface LeadRow {
   id: string; state: string; candidateId: string | null; source: string | null; sourceUrl: string | null; address: string; city: string | null;
   monthlyRent: number | null; roomCount: number | null; sqm: number | null; furnished: boolean | null; contactName: string | null;
-  contactPhone: string | null; details: string | null; description: string | null; createdAt: Date;
+  contactPhone: string | null; details: string | null; description: string | null; createdAt: Date; lat?: number | null; lng?: number | null; geoStatus?: string | null;
 }
 
 export function toLeadView(l: LeadRow): LeadView {
@@ -48,18 +56,24 @@ export function toLeadView(l: LeadRow): LeadView {
     address: l.address, city: l.city, monthlyRent: l.monthlyRent, roomCount: l.roomCount, sqm: l.sqm, furnished: l.furnished,
     petsAllowed: d.pets_allowed ?? null, shelter: d.shelter_available ?? null, brokerageFee: d.brokerage_fee ?? null,
     distanceMinutes: d.distance_to_university_minutes ?? null,
+    geoPending: l.geoStatus == null || l.geoStatus === "error",
+    lat: l.lat ?? null, lng: l.lng ?? null, distanceKm: l.lat != null && l.lng != null ? kmFromUniversity({ lat: l.lat, lng: l.lng }) : null,
     contactName: l.contactName, contactPhone: l.contactPhone, phoneRecognized: Boolean(normalizePhone(l.contactPhone)),
     tags, description: l.description, createdAt: l.createdAt.toISOString(),
   };
 }
 
-export type RoomBucket = 1 | 2 | 3 | 4;
+/** Slider bounds. A thumb resting on an end of the scale means "no limit on this side". */
+export const RENT_SCALE = { min: 1000, max: 6000, step: 100 };
+export const ROOMS_SCALE = { min: 1, max: 5, step: 0.5 };
+export const DISTANCE_SCALE = { min: 0.5, max: 5, step: 0.5 }; // kilometres; max = any distance
 export interface LeadFilter {
   query: string;
   minRent: number | null;
   maxRent: number | null;
-  rooms: RoomBucket[]; // 4 means "4 and up"; 2 covers 2 and 2.5
-  maxDistance: number | null;
+  minRooms: number | null;
+  maxRooms: number | null;
+  maxDistanceKm: number | null;
   includeUnknownDistance: boolean;
   furnished: boolean;
   petsAllowed: boolean;
@@ -69,12 +83,12 @@ export interface LeadFilter {
   sort: "newest" | "priceAsc" | "priceDesc";
 }
 
-export const EMPTY_FILTER: LeadFilter = { query: "", minRent: null, maxRent: null, rooms: [], maxDistance: null, includeUnknownDistance: true, furnished: false, petsAllowed: false, shelter: false, noBrokerage: false, showDismissed: false, sort: "newest" };
+export const EMPTY_FILTER: LeadFilter = { query: "", minRent: null, maxRent: null, minRooms: null, maxRooms: null, maxDistanceKm: null, includeUnknownDistance: true, furnished: false, petsAllowed: false, shelter: false, noBrokerage: false, showDismissed: false, sort: "newest" };
 
 /**
  * Deterministic filtering. A listing whose value is unknown never passes a filter that asks for that value
- * (an unknown rent is not "under 3,000"); the one exception is distance, where the user chooses, because most
- * listings say "close to the university" without a number.
+ * (an unknown rent is not "under 3,000"); the one exception is distance, where the user chooses, because
+ * an address that could not be located on the map has no distance.
  */
 export function filterLeads(leads: LeadView[], f: LeadFilter): LeadView[] {
   const q = f.query.trim().toLowerCase();
@@ -83,14 +97,11 @@ export function filterLeads(leads: LeadView[], f: LeadFilter): LeadView[] {
     if (q && !`${l.address} ${l.city ?? ""} ${l.description ?? ""}`.toLowerCase().includes(q)) return false;
     if (f.minRent != null && (l.monthlyRent == null || l.monthlyRent < f.minRent)) return false;
     if (f.maxRent != null && (l.monthlyRent == null || l.monthlyRent > f.maxRent)) return false;
-    if (f.rooms.length) {
-      if (l.roomCount == null) return false;
-      const bucket = Math.min(4, Math.max(1, Math.floor(l.roomCount))) as RoomBucket;
-      if (!f.rooms.includes(bucket)) return false;
-    }
-    if (f.maxDistance != null) {
-      if (l.distanceMinutes == null) { if (!f.includeUnknownDistance) return false; }
-      else if (l.distanceMinutes > f.maxDistance) return false;
+    if (f.minRooms != null && (l.roomCount == null || l.roomCount < f.minRooms)) return false;
+    if (f.maxRooms != null && (l.roomCount == null || l.roomCount > f.maxRooms)) return false;
+    if (f.maxDistanceKm != null) {
+      if (l.distanceKm == null) { if (!f.includeUnknownDistance) return false; }
+      else if (l.distanceKm > f.maxDistanceKm) return false;
     }
     if (f.furnished && l.furnished !== true) return false;
     if (f.petsAllowed && l.petsAllowed !== true) return false;

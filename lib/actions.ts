@@ -284,6 +284,15 @@ export async function addLeadAction(leadId: string) {
   return r;
 }
 
+/** Locate listings that have no position yet (a few per call; the geocoder allows one request per second). */
+export async function geocodePendingAction() {
+  const user = await requireUser();
+  const { geocodePending } = await import("@/lib/listings/intake");
+  const r = await geocodePending(user.id, 4);
+  revalidatePath("/discover");
+  return r;
+}
+
 export async function restoreLeadAction(leadId: string) {
   const user = await requireUser();
   await prisma.listingLead.updateMany({ where: { id: leadId, userId: user.id, state: "dismissed" }, data: { state: "new" } });

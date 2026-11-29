@@ -4,6 +4,7 @@ import { logAudit } from "@/lib/crm/service";
 import { normalizePhone } from "@/lib/crm/phone";
 import { initialStatus } from "@/lib/crm/status";
 import { coerceExtraction } from "@/lib/integrations/push";
+import { geocodeAddress } from "@/lib/geo/geocode";
 
 /**
  * Output contract of the apartment-discovery process (Make scenario "POC BGU YMM", data structure
@@ -97,7 +98,32 @@ export async function intakeListing(userId: string, listing: unknown): Promise<I
       description: x.description ?? null,
     },
   });
+  await geocodeLead(lead.id);
   return { ok: true, leadId: lead.id, created: true, state: lead.state };
+}
+
+/** Look up a lead's position once. "error" (service unreachable) is left for a later retry; "not_found" is final. */
+export async function geocodeLead(leadId: string): Promise<"ok" | "not_found" | "error" | "skipped"> {
+  const lead = await prisma.listingLead.findUnique({ where: { id: leadId }, select: { address: true, city: true, geoStatus: true } });
+  if (!lead || lead.geoStatus === "ok" || lead.geoStatus === "not_found") return "skipped";
+  if (process.env.GEOCODING === "off") return "skipped";
+  const r = await geocodeAddress(lead.address, lead.city);
+  await prisma.listingLead.update({ where: { id: leadId }, data: r.status === "ok" ? { lat: r.point.lat, lng: r.point.lng, geoStatus: "ok" } : { geoStatus: r.status } });
+  return r.status;
+}
+
+/** Fill in positions that are still missing (older leads, or a geocoder outage). A few per call, one request per second. */
+export async function geocodePending(userId: string, limit = 4): Promise<{ done: number; remaining: number }> {
+  const where = { userId, OR: [{ geoStatus: null }, { geoStatus: "error" }] };
+  const pending = await prisma.listingLead.findMany({ where, select: { id: true }, orderBy: { createdAt: "desc" }, take: limit });
+  let done = 0;
+  for (let i = 0; i < pending.length; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 1100));
+    const s = await geocodeLead(pending[i].id);
+    if (s === "ok" || s === "not_found") done++;
+    if (s === "error") break; // service is down; try again another time
+  }
+  return { done, remaining: (await prisma.listingLead.count({ where })) };
 }
 
 const yesNo = (v: boolean | null | undefined, yes: string, no: string) => (v === true ? yes : v === false ? no : null);

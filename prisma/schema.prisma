@@ -276,6 +276,9 @@ model ListingLead {
   contactPhone String?  // E.164 when parseable, otherwise as received
   details      String?  // JSON: floor, pets_allowed, shelter_available, brokerage_fee, available_from, distance_to_university_minutes, features
   description  String?
+  lat          Float?   // street-level position from the geocoder (OpenStreetMap has no house numbers here)
+  lng          Float?
+  geoStatus    String?  // null = not tried yet | ok | not_found | error (retried later)
   state        String   @default("new") // new | added | dismissed
   candidateId  String?
   createdAt    DateTime @default(now())

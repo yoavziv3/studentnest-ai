@@ -60,7 +60,7 @@ export default async function OverviewPage() {
             {active.length === 0 && <EmptyState title="עדיין אין דירות במעקב" body="הוסיפו דירה ראשונה כדי להתחיל" />}
             {active.slice(0, 5).map((c) => (
               <Link key={c.id} href={`/apartments/${c.id}`} className="flex items-center gap-4 rounded-xl border border-ivory-200 p-3 hover:bg-ivory-50 transition-colors">
-                <img src={c.apartment.imageUrl ?? ""} alt="" className="h-16 w-20 rounded-lg object-cover bg-sage-200" />
+                {c.apartment.imageUrl ? <img src={c.apartment.imageUrl} alt="" className="h-16 w-20 rounded-lg object-cover bg-sage-200" /> : <div className="h-16 w-20 rounded-lg bg-sage-200" />}
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold truncate">{c.apartment.address}</p>
                   <p className="text-sm text-ink-500">{c.apartment.neighborhood} · {c.apartment.roomCount} חדרים · {c.apartment.sqm} מ״ר</p>

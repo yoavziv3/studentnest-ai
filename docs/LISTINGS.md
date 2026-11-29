@@ -58,8 +58,15 @@ features[], description`. Only `address` is required; unknown values stay `null`
 - **«דירות חדשות»** on the apartments page: the newest undecided listings.
 - **«חיפוש דירות»** (`/discover`): every delivered listing with deterministic filters (price range, rooms, distance,
   furnished / pets / shelter / no brokerage, free text) and sorting. A listing with an unknown value never passes a
-  filter that asks for that value, except distance, where the student chooses. Property type, the AI match score
-  and the map are not available yet and stay marked «בקרוב».
+  filter that asks for that value, except distance, where the student chooses. Property type and the AI match
+  score are not available yet and stay marked «בקרוב».
+- **Map and distance.** Each lead's address is located once with OpenStreetMap's public geocoder (no key; restricted
+  to the Be'er Sheva area; tried as written, then without the house number, then without a street-type word) and the
+  position is stored on the lead. OSM has no house numbers there, so positions are **street-level**. The distance
+  from Ben-Gurion University is the straight-line distance from that point, in kilometres, rounded to 0.1. The map is
+  Leaflet with OpenStreetMap tiles and shows the listings that pass the current filters. Leads that arrived while
+  the geocoder was unreachable are retried when the page is opened. Code: `lib/geo/geocode.ts`,
+  `components/discover/listing-map.tsx`.
 
 Code: `lib/listings/intake.ts`, `lib/listings/view.ts`, `components/discover/listing-search.tsx`, `app/api/integrations/listings/intake/route.ts`, `components/crm/leads-inbox.tsx`;
 tests in `tests/listings.test.ts`.

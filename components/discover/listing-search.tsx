@@ -1,12 +1,14 @@
 "use client";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BedDouble, Building2, Check, DoorOpen, ExternalLink, Footprints, Home, MapPin, Phone, PhoneOff, Plus, RotateCcw, Ruler, Search, SlidersHorizontal, Sparkles, Users, X } from "lucide-react";
-import { addLeadAction, dismissLeadAction, restoreLeadAction } from "@/lib/actions";
+import { addLeadAction, dismissLeadAction, geocodePendingAction, restoreLeadAction } from "@/lib/actions";
+import { ListingMap } from "@/components/discover/listing-map";
 import { ComingSoon } from "@/components/layout/mode-badge";
 import { Badge, Button, Card, CardBody, CardHeader, Input, Select } from "@/components/ui";
-import { EMPTY_FILTER, filterLeads, type LeadFilter, type LeadView, type RoomBucket } from "@/lib/listings/view";
+import { RangeSlider } from "@/components/ui/range-slider";
+import { DISTANCE_SCALE, EMPTY_FILTER, filterLeads, RENT_SCALE, ROOMS_SCALE, type LeadFilter, type LeadView } from "@/lib/listings/view";
 import { cn, relativeHe } from "@/lib/utils";
 
 function FilterGroup({ title, children, soon }: { title: string; children: React.ReactNode; soon?: boolean }) {
@@ -18,7 +20,7 @@ function FilterGroup({ title, children, soon }: { title: string; children: React
   );
 }
 
-const num = (v: string) => (v.trim() === "" || Number.isNaN(Number(v)) ? null : Math.max(0, Number(v)));
+const shekel = (v: number) => `₪${v.toLocaleString("he-IL")}`;
 
 function Check2({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -29,9 +31,9 @@ function Check2({ label, checked, onChange }: { label: string; checked: boolean;
   );
 }
 
-function ListingCard({ l, busy, onAdd, onDismiss, onRestore }: { l: LeadView; busy: boolean; onAdd: () => void; onDismiss: () => void; onRestore: () => void }) {
+function ListingCard({ l, busy, selected, onAdd, onDismiss, onRestore }: { l: LeadView; busy: boolean; selected: boolean; onAdd: () => void; onDismiss: () => void; onRestore: () => void }) {
   return (
-    <article className={cn("card fade-up p-4", l.state === "dismissed" && "opacity-60")}>
+    <article id={`lead-${l.id}`} className={cn("card fade-up scroll-mt-28 p-4", l.state === "dismissed" && "opacity-60", selected && "ring-2 ring-forest-400")}>
       <div className="flex flex-wrap items-center gap-2">
         {l.source && <Badge tone="neutral">{l.source}</Badge>}
         {l.state === "added" && <Badge tone="green"><Check size={12} /> במעקב</Badge>}
@@ -43,8 +45,8 @@ function ListingCard({ l, busy, onAdd, onDismiss, onRestore }: { l: LeadView; bu
       <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-ink-700">
         {l.roomCount != null && <span className="inline-flex items-center gap-1 rounded-lg bg-ivory-100 px-2 py-1"><BedDouble size={13} /> <span className="ltr">{l.roomCount}</span> חד׳</span>}
         {l.sqm != null && <span className="inline-flex items-center gap-1 rounded-lg bg-ivory-100 px-2 py-1"><Ruler size={13} /> <span className="ltr">{l.sqm}</span> מ״ר</span>}
-        {l.distanceMinutes != null && <span className="inline-flex items-center gap-1 rounded-lg bg-ivory-100 px-2 py-1"><Footprints size={13} /> <span className="ltr">{l.distanceMinutes}</span> דק׳ מהאוניברסיטה</span>}
-        {l.tags.filter((t) => !t.includes("לאוניברסיטה")).map((t) => <span key={t} className="rounded-lg bg-ivory-100 px-2 py-1">{t}</span>)}
+        {l.distanceKm != null && <span className="inline-flex items-center gap-1 rounded-lg bg-ivory-100 px-2 py-1"><Footprints size={13} /> {`כ-${l.distanceKm} ק״מ מהאוניברסיטה`}</span>}
+        {l.tags.map((t) => <span key={t} className="rounded-lg bg-ivory-100 px-2 py-1">{t}</span>)}
       </div>
       {(l.contactName || l.contactPhone) && (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-700">
@@ -81,13 +83,34 @@ export function ListingSearch({ leads }: { leads: LeadView[] }) {
   const set = <K extends keyof LeadFilter>(k: K, v: LeadFilter[K]) => setF((p) => ({ ...p, [k]: v }));
   const shown = useMemo(() => filterLeads(leads, f), [leads, f]);
   const dismissed = leads.filter((l) => l.state === "dismissed").length;
+  const unlocated = leads.filter((l) => l.distanceKm == null).length;
+  const onMap = shown.filter((l) => l.lat != null).length;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const pick = (id: string) => { setSelectedId(id); document.getElementById(`lead-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); };
+
+  // Listings that arrived before the map existed (or while the geocoder was down) get their position now, a few at a time.
+  const [geoStalled, setGeoStalled] = useState(false);
+  const pendingGeo = leads.some((l) => l.geoPending);
+  useEffect(() => {
+    if (!pendingGeo) return;
+    let stop = false;
+    (async () => {
+      for (let i = 0; i < 6 && !stop; i++) {
+        const r = await geocodePendingAction().catch(() => null);
+        if (stop) return;
+        if (!r || r.done === 0) { setGeoStalled(true); return; } // geocoder unreachable; the next visit tries again
+        router.refresh();
+        if (r.remaining === 0) return;
+      }
+    })();
+    return () => { stop = true; };
+  }, [pendingGeo, router]);
   const run = (fn: () => Promise<unknown>) => start(async () => {
     setError(null);
     const r = await fn();
     if (r && typeof r === "object" && "error" in r) setError(String((r as { error: unknown }).error));
     router.refresh();
   });
-  const toggleRoom = (r: RoomBucket) => set("rooms", f.rooms.includes(r) ? f.rooms.filter((x) => x !== r) : [...f.rooms, r]);
   const active = JSON.stringify(f) !== JSON.stringify(EMPTY_FILTER);
 
   return (
@@ -102,29 +125,26 @@ export function ListingSearch({ leads }: { leads: LeadView[] }) {
             </div>
 
             <FilterGroup title="טווח מחירים (חודשי)">
-              <div className="grid grid-cols-2 gap-2">
-                <Input type="number" inputMode="numeric" min={0} step={100} dir="ltr" placeholder="מ-₪" aria-label="מחיר מינימלי" value={f.minRent ?? ""} onChange={(e) => set("minRent", num(e.target.value))} />
-                <Input type="number" inputMode="numeric" min={0} step={100} dir="ltr" placeholder="עד ₪" aria-label="מחיר מקסימלי" value={f.maxRent ?? ""} onChange={(e) => set("maxRent", num(e.target.value))} />
+              <RangeSlider {...RENT_SCALE} value={[f.minRent ?? RENT_SCALE.min, f.maxRent ?? RENT_SCALE.max]} labelLow="מחיר מינימלי" labelHigh="מחיר מקסימלי" format={shekel}
+                onChange={([lo, hi]) => setF((p) => ({ ...p, minRent: lo <= RENT_SCALE.min ? null : lo, maxRent: hi >= RENT_SCALE.max ? null : hi }))} />
+              <div className="mt-2 grid grid-cols-2 gap-2 text-center text-sm text-ink-700">
+                <div className="rounded-xl border border-ivory-300 bg-ivory-100 px-3 py-2"><span className="text-xs text-ink-500">מ-</span> <span className="ltr font-medium">{f.minRent == null ? "ללא מינימום" : shekel(f.minRent)}</span></div>
+                <div className="rounded-xl border border-ivory-300 bg-ivory-100 px-3 py-2"><span className="text-xs text-ink-500">עד</span> <span className="ltr font-medium">{f.maxRent == null ? "ללא מקסימום" : shekel(f.maxRent)}</span></div>
               </div>
             </FilterGroup>
 
             <FilterGroup title="מספר חדרים">
-              <div className="grid grid-cols-4 gap-2">
-                {([1, 2, 3, 4] as RoomBucket[]).map((r) => (
-                  <button key={r} type="button" aria-pressed={f.rooms.includes(r)} onClick={() => toggleRoom(r)} className={cn("h-10 rounded-xl border text-sm font-medium transition-colors", f.rooms.includes(r) ? "border-forest-800 bg-forest-800 text-white" : "border-ivory-300 bg-ivory-50 text-ink-700 hover:bg-ivory-100")}>
-                    {r === 4 ? "4+" : r}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-1.5 text-xs text-ink-500">חצאי חדרים נכללים: ״2״ מציג גם 2.5.</p>
+              <RangeSlider {...ROOMS_SCALE} value={[f.minRooms ?? ROOMS_SCALE.min, f.maxRooms ?? ROOMS_SCALE.max]} labelLow="מינימום חדרים" labelHigh="מקסימום חדרים" format={String}
+                onChange={([lo, hi]) => setF((p) => ({ ...p, minRooms: lo <= ROOMS_SCALE.min ? null : lo, maxRooms: hi >= ROOMS_SCALE.max ? null : hi }))} />
+              <p className="mt-2 text-sm text-ink-700">{f.minRooms == null && f.maxRooms == null ? "כל מספר חדרים" : <>מ-<span className="ltr font-medium">{f.minRooms ?? ROOMS_SCALE.min}</span> {f.maxRooms == null ? "ומעלה" : <>עד <span className="ltr font-medium">{f.maxRooms}</span></>} · חדרים</>}</p>
             </FilterGroup>
 
             <FilterGroup title="מרחק מהאוניברסיטה">
-              <Select value={f.maxDistance ?? ""} onChange={(e) => set("maxDistance", e.target.value ? Number(e.target.value) : null)} aria-label="מרחק מקסימלי בדקות">
-                <option value="">כל מרחק</option>
-                {[5, 10, 15, 20, 30].map((m) => <option key={m} value={m}>עד {m} דקות</option>)}
-              </Select>
-              {f.maxDistance != null && <Check2 label="להציג גם מודעות שלא צוין בהן מספר דקות" checked={f.includeUnknownDistance} onChange={(v) => set("includeUnknownDistance", v)} />}
+              <RangeSlider {...DISTANCE_SCALE} single value={[DISTANCE_SCALE.min, f.maxDistanceKm ?? DISTANCE_SCALE.max]} labelLow="" labelHigh="מרחק מקסימלי בקילומטרים" format={(v) => (v >= DISTANCE_SCALE.max ? "כל מרחק" : `עד ${v} קילומטר`)}
+                onChange={([, hi]) => set("maxDistanceKm", hi >= DISTANCE_SCALE.max ? null : hi)} />
+              <p className="mt-2 text-sm text-ink-700">{f.maxDistanceKm == null ? "כל מרחק" : <>עד <span className="ltr font-medium">{f.maxDistanceKm}</span> ק״מ</>}</p>
+              <p className="mt-1 text-xs text-ink-500">מרחק בקו אווירי, בקירוב: המיקום מחושב לפי הרחוב ולא לפי מספר הבית.</p>
+              {f.maxDistanceKm != null && unlocated > 0 && <Check2 label={`להציג גם ${unlocated} מודעות שהכתובת שלהן לא אותרה במפה`} checked={f.includeUnknownDistance} onChange={(v) => set("includeUnknownDistance", v)} />}
             </FilterGroup>
 
             <FilterGroup title="מה חשוב לי">
@@ -174,8 +194,17 @@ export function ListingSearch({ leads }: { leads: LeadView[] }) {
             <Button size="sm" variant="secondary" className="mt-3" onClick={() => setF(EMPTY_FILTER)}>איפוס הסינון</Button>
           </div>
         ) : (
-          shown.map((l) => <ListingCard key={l.id} l={l} busy={pending} onAdd={() => run(() => addLeadAction(l.id))} onDismiss={() => run(() => dismissLeadAction(l.id))} onRestore={() => run(() => restoreLeadAction(l.id))} />)
+          shown.map((l) => <ListingCard key={l.id} l={l} busy={pending} selected={l.id === selectedId} onAdd={() => run(() => addLeadAction(l.id))} onDismiss={() => run(() => dismissLeadAction(l.id))} onRestore={() => run(() => restoreLeadAction(l.id))} />)
         )}
+      </section>
+
+      <section className="lg:col-span-5">
+        <div className="card fade-up sticky top-24 flex h-[420px] flex-col overflow-hidden lg:h-[calc(100vh-9rem)] lg:min-h-[560px]">
+          <div className="min-h-0 flex-1"><ListingMap leads={shown} selectedId={selectedId} onSelect={pick} /></div>
+          <p className="border-t border-ivory-300 bg-white px-4 py-2 text-xs text-ink-500">
+            {pendingGeo && geoStalled ? "חלק מהכתובות עוד לא אותרו במפה; ננסה שוב בכניסה הבאה. " : pendingGeo ? "מאתר כתובות במפה… " : <>במפה <span className="ltr">{onMap}</span> מתוך <span className="ltr">{shown.length}</span> הדירות שברשימה.{shown.length > onMap && " השאר לא אותרו לפי הכתובת."} </>}המיקום הוא לפי הרחוב, לא לפי מספר הבית.
+          </p>
+        </div>
       </section>
     </>
   );

@@ -8,6 +8,7 @@ export function freshTestDb() {
   for (const f of [db, `${db}-journal`]) if (fs.existsSync(f)) fs.unlinkSync(f);
   process.env.DATABASE_URL = "file:./test.db";
   process.env.SECRETS_KEY = "test-secrets-key-0123456789abcdef";
+  process.env.GEOCODING = "off"; // tests never call the external geocoder
   delete process.env.ANTHROPIC_API_KEY; // tests always run in MOCK mode (deterministic)
   const env = { ...process.env, DATABASE_URL: "file:./test.db" };
   execSync("npx prisma migrate deploy", { env, stdio: "ignore" });

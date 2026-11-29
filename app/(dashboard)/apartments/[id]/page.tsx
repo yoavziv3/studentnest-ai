@@ -38,7 +38,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
 
       <Card className="overflow-hidden fade-up">
         <div className="grid md:grid-cols-[320px_1fr]">
-          <img src={c.apartment.imageUrl ?? ""} alt="" className="h-56 md:h-full w-full object-cover bg-sage-200" />
+          {c.apartment.imageUrl ? <img src={c.apartment.imageUrl} alt="" className="h-56 md:h-full w-full object-cover bg-sage-200" /> : <div className="h-56 md:h-full w-full bg-sage-200" />}
           <div className="p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
