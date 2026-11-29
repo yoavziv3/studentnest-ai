@@ -54,5 +54,12 @@ features[], description`. Only `address` is required; unknown values stay `null`
   on the card under «מתוך המודעה».
 - Adding a lead twice returns the same card.
 
-Code: `lib/listings/intake.ts`, `app/api/integrations/listings/intake/route.ts`, `components/crm/leads-inbox.tsx`;
+## Where the student sees them
+- **«דירות חדשות»** on the apartments page: the newest undecided listings.
+- **«חיפוש דירות»** (`/discover`): every delivered listing with deterministic filters (price range, rooms, distance,
+  furnished / pets / shelter / no brokerage, free text) and sorting. A listing with an unknown value never passes a
+  filter that asks for that value, except distance, where the student chooses. Property type, the AI match score
+  and the map are not available yet and stay marked «בקרוב».
+
+Code: `lib/listings/intake.ts`, `lib/listings/view.ts`, `components/discover/listing-search.tsx`, `app/api/integrations/listings/intake/route.ts`, `components/crm/leads-inbox.tsx`;
 tests in `tests/listings.test.ts`.

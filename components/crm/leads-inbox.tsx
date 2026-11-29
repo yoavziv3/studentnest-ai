@@ -5,24 +5,10 @@ import { BedDouble, Ruler, Phone, Plus, X, Inbox, PhoneOff } from "lucide-react"
 import { addLeadAction, dismissLeadAction } from "@/lib/actions";
 import { Badge, Button, Card, CardBody, CardHeader } from "@/components/ui";
 import { fmtMoney, relativeHe } from "@/lib/utils";
-
-export interface LeadData {
-  id: string;
-  address: string;
-  city: string | null;
-  monthlyRent: number | null;
-  roomCount: number | null;
-  sqm: number | null;
-  contactName: string | null;
-  contactPhone: string | null;
-  phoneRecognized: boolean;
-  tags: string[];
-  description: string | null;
-  createdAt: string;
-}
+import type { LeadView } from "@/lib/listings/view";
 
 /** Listings delivered by the apartment-discovery process. Nothing here is a CRM card until the student adds it. */
-export function LeadsInbox({ leads }: { leads: LeadData[] }) {
+export function LeadsInbox({ leads }: { leads: LeadView[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
@@ -40,7 +26,7 @@ export function LeadsInbox({ leads }: { leads: LeadData[] }) {
   };
   return (
     <Card className="mb-6 fade-up">
-      <CardHeader icon={<Inbox size={20} />} title={<span className="flex items-center gap-2">דירות חדשות <Badge tone="dark">{leads.length}</Badge></span>} subtitle="מודעות שהגיעו מתהליך איתור הדירות. דירה נכנסת ללוח רק אחרי שבחרתם להוסיף אותה למעקב." />
+      <CardHeader icon={<Inbox size={20} />} title={<span className="flex items-center gap-2">דירות חדשות <Badge tone="dark">{leads.length}</Badge></span>} subtitle={<>מודעות שהגיעו מתהליך איתור הדירות. דירה נכנסת ללוח רק אחרי שבחרתם להוסיף אותה למעקב. <a href="/discover" className="text-forest-700 underline">לכל המודעות עם סינון</a></>} />
       <CardBody>
         {error && <p className="mb-3 rounded-xl bg-red-50 border border-red-100 px-3 py-2 text-sm text-red-700">{error}</p>}
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">

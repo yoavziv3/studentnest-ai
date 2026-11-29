@@ -280,12 +280,22 @@ export async function addLeadAction(leadId: string) {
   const { addLeadToPipeline } = await import("@/lib/listings/intake");
   const r = await addLeadToPipeline(user.id, leadId);
   revalidatePath("/apartments");
+  revalidatePath("/discover");
   return r;
+}
+
+export async function restoreLeadAction(leadId: string) {
+  const user = await requireUser();
+  await prisma.listingLead.updateMany({ where: { id: leadId, userId: user.id, state: "dismissed" }, data: { state: "new" } });
+  revalidatePath("/apartments");
+  revalidatePath("/discover");
+  return { ok: true };
 }
 
 export async function dismissLeadAction(leadId: string) {
   const user = await requireUser();
   await prisma.listingLead.updateMany({ where: { id: leadId, userId: user.id, state: "new" }, data: { state: "dismissed" } });
   revalidatePath("/apartments");
+  revalidatePath("/discover");
   return { ok: true };
 }
