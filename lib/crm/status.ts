@@ -92,6 +92,11 @@ export function initialStatus(phoneE164: string | null | undefined): CandidateSt
   return phoneE164 ? "SAVED" : "NEEDS_CONTACT";
 }
 
+/** Stages in which a viewing is on the table. */
+export const VIEWING_STATUSES: CandidateStatus[] = ["VIEWING_PROPOSED", "VIEWING_CONFIRMED"];
+/** Stages that come before any viewing: a card here cannot carry a viewing time. */
+export const PRE_VIEWING_STATUSES: CandidateStatus[] = ["NEEDS_CONTACT", "SAVED", "CONTACTED", "WAITING_RESPONSE"];
+
 /** Statuses that mean "nothing has been sent to the landlord yet". */
 export const PRE_CONTACT_STATUSES: CandidateStatus[] = ["NEEDS_CONTACT", "SAVED"];
 

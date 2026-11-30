@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { analyzeMessage, type AnalyzeResult } from "@/lib/ai/analyze";
 import { AnalysisOutputSchema, ExtractionSchema, type Extraction } from "@/lib/ai/schema";
-import { isForwardTransition, PRE_CONTACT_STATUSES, STATUS_LABELS_HE, type CandidateStatus } from "@/lib/crm/status";
+import { isForwardTransition, PRE_CONTACT_STATUSES, STATUS_LABELS_HE, VIEWING_STATUSES, type CandidateStatus } from "@/lib/crm/status";
 import { changeStatus, createTask, logAudit, notify, type ProposalPayload } from "@/lib/crm/service";
 import { normalizeEmail, normalizePhone } from "@/lib/crm/phone";
 import { providerForConnection, type IMessageProvider, type ProviderMessage } from "@/lib/integrations";
@@ -253,9 +253,22 @@ async function applyRules(a: {
     }
   }
 
+  // Deterministic rule: a cancelled viewing must not leave the card showing a viewing. The model has no
+  // "go back" status to propose, so the move back is proposed here, from the intent alone. It is a backward
+  // move, so it waits for the student's approval like every other one; approving it also clears the old time.
+  const alreadyMovingBack = Boolean(x.proposed_status && x.proposed_status !== a.currentStatus);
+  if (x.detected_intent === "VIEWING_CANCELLED" && VIEWING_STATUSES.includes(a.currentStatus) && !alreadyMovingBack) {
+    const pending = await prisma.proposal.findMany({ where: { candidateId: a.candidateId, kind: "status", state: "pending" }, select: { payload: true } });
+    if (!pending.some((p) => (JSON.parse(p.payload) as { to?: string }).to === "CONTACTED")) {
+      await propose({ kind: "status", from: a.currentStatus, to: "CONTACTED", summary_he: "בעל הדירה ביטל את הסיור: להחזיר את הדירה ל״נוצר קשר״ ולמחוק את המועד" }, "ביטול סיור");
+    }
+  }
+
   // Facts -> field proposals (viewing time may auto-apply when it is a *proposal*, never a confirmation)
   for (const f of x.facts) {
     if (f.field === "viewing_time") {
+      // The time mentioned in a cancellation is the viewing being cancelled, not a new one to record.
+      if (x.detected_intent === "VIEWING_CANCELLED") continue;
       const iso = /^\d{4}-\d{2}-\d{2}T/.test(f.value) ? f.value : null;
       if (!iso) {
         await propose({ kind: "field", field: "viewing_time", current: a.viewingAt?.toISOString() ?? null, proposed: f.value, summary_he: `מועד סיור שהוזכר: ${f.value}` }, "מועד לא חד-משמעי");
@@ -280,7 +293,12 @@ async function applyRules(a: {
     }
   }
 
-  // Tasks (idempotent per message)
+  // Tasks (idempotent per message). A low-confidence reading does not get to add to the to-do list; a confident one
+  // that merely asks for a human look (a contract, for example) still does.
+  if (x.confidence < AUTO_APPLY_MIN_CONFIDENCE) {
+    if (x.next_actions.length) a.push("task", `skipped ${x.next_actions.length} suggested task(s): low confidence`, a.externalId);
+    return;
+  }
   for (const [i, t] of x.next_actions.entries()) {
     const due = t.due_at && !Number.isNaN(Date.parse(t.due_at)) ? new Date(t.due_at) : null;
     const r = await createTask({ candidateId: a.candidateId, title: t.title_he, dueAt: due, source: "ai", dedupeKey: `ai:${a.externalId}:${i}` });

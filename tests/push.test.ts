@@ -127,6 +127,47 @@ describe("Make path: pre-computed extraction + email auto-approval", () => {
     expect(run.validated).toBe(true);
   });
 
+  it("a cancelled viewing is proposed as a move back, and approving it clears the viewing time", async () => {
+    const { autoApproveChats } = await import("@/lib/ingestion/agent-auth");
+    const { resolveProposal } = await import("@/lib/crm/service");
+    const AVI = "avi.peretz@example.com";
+    const conn = await prisma.connection.findUniqueOrThrow({ where: { userId_provider: { userId: USER, provider: "make" } } });
+    await autoApproveChats(USER, conn.id, [{ externalChatId: AVI, title: "אבי פרץ", counterpartEmail: AVI }]);
+    await prisma.candidate.update({ where: { id: "cand-004" }, data: { status: "VIEWING_CONFIRMED", viewingAt: new Date("2026-12-03T17:30:00+02:00"), viewingConfirmed: true } });
+    const cancel = { ...extraction, summary_he: "אבי מבטל את הסיור.", detected_intent: "VIEWING_CANCELLED", proposed_status: null, facts: [{ field: "viewing_time", value: "יום חמישי", evidence_quote: "הסיור שקבענו ליום חמישי" }], next_actions: [{ title_he: "לתאם מועד חדש", due_at: null }] };
+    const msg = (id: string, x: unknown) => ({ agent: "make/test", chats: [], messages: [{ externalChatId: AVI, chatTitle: "אבי פרץ", counterpartEmail: AVI, externalId: id, direction: "inbound" as const, senderLabel: "אבי פרץ", body: "מצטער, חייב לבטל את הסיור.", sentAt: new Date(Date.now() - 60_000).toISOString(), extraction: x, extractedBy: "make/test-model" }] });
+    await runIngestion({ userId: USER, connectionId: conn.id, trigger: "push", provider: new PushProvider(msg("cancel-1", cancel), "make", "email"), ignoreCursor: true });
+
+    // nothing moves without the student's approval, but the cancellation is no longer silent
+    let c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-004" }, include: { proposals: { where: { state: "pending", kind: "status" } }, tasks: true } });
+    expect(c.status).toBe("VIEWING_CONFIRMED");
+    const back = c.proposals.filter((p) => JSON.parse(p.payload).to === "CONTACTED");
+    expect(back).toHaveLength(1);
+    expect(c.tasks.some((t) => t.title === "לתאם מועד חדש")).toBe(true);
+    // the day named in the cancellation is not offered as a new viewing time
+    expect(await prisma.proposal.count({ where: { candidateId: "cand-004", kind: "field", state: "pending", payload: { contains: "יום חמישי" } } })).toBe(0);
+
+    // a second cancellation message does not pile up a second proposal
+    await runIngestion({ userId: USER, connectionId: conn.id, trigger: "push", provider: new PushProvider(msg("cancel-2", cancel), "make", "email"), ignoreCursor: true });
+    expect(await prisma.proposal.count({ where: { candidateId: "cand-004", state: "pending", kind: "status" } })).toBe(1);
+
+    await resolveProposal({ userId: USER, proposalId: back[0].id, approve: true });
+    c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-004" }, include: { proposals: true, tasks: true } });
+    expect(c.status).toBe("CONTACTED");
+    expect(c.viewingAt).toBeNull();
+    expect(c.viewingConfirmed).toBe(false);
+  });
+
+  it("a low-confidence reading adds no tasks", async () => {
+    const AVI = "avi.peretz@example.com";
+    const conn = await prisma.connection.findUniqueOrThrow({ where: { userId_provider: { userId: USER, provider: "make" } } });
+    const unsure = { ...extraction, summary_he: "אגודל בלבד.", detected_intent: "OTHER", proposed_status: null, facts: [], confidence: 0.4, needs_human_review: true, review_reason_he: "אין תוכן", next_actions: [{ title_he: "משימה מניחוש", due_at: null }] };
+    const payload = { agent: "make/test", chats: [], messages: [{ externalChatId: AVI, chatTitle: "אבי פרץ", counterpartEmail: AVI, externalId: "thumb-1", direction: "inbound" as const, senderLabel: "אבי פרץ", body: "👍", sentAt: new Date(Date.now() - 30_000).toISOString(), extraction: unsure, extractedBy: "make/test-model" }] };
+    const s = await runIngestion({ userId: USER, connectionId: conn.id, trigger: "push", provider: new PushProvider(payload, "make", "email"), ignoreCursor: true });
+    expect(s.log.some((l) => l.detail.includes("skipped 1 suggested task"))).toBe(true);
+    expect(await prisma.task.count({ where: { candidateId: "cand-004", title: "משימה מניחוש" } })).toBe(0);
+  });
+
   it("text that is not JSON falls back to the site analyzer, and `chats` may be omitted", async () => {
     const conn = await prisma.connection.findUniqueOrThrow({ where: { userId_provider: { userId: USER, provider: "make" } } });
     const { chats: _omit, ...noChats } = mk({ externalId: "make-gmail-4", extraction: "sorry, I cannot help with that", extractedBy: "make/refusal" });

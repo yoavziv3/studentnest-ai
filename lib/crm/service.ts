@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { isValidStatus, STATUS_LABELS_HE, type CandidateStatus } from "./status";
+import { isValidStatus, STATUS_LABELS_HE, type CandidateStatus, PRE_VIEWING_STATUSES } from "./status";
 
 export type Actor = "user" | "ai" | "system";
 
@@ -27,17 +27,21 @@ export async function changeStatus(opts: {
   if (!cand) throw new Error("candidate not found");
   const from = cand.status as CandidateStatus;
   if (from === opts.to) return cand;
+  const clearsViewing = PRE_VIEWING_STATUSES.includes(opts.to) && cand.viewingAt != null;
   const updated = await prisma.candidate.update({
     where: { id: cand.id },
     data: {
       status: opts.to,
-      viewingConfirmed: opts.to === "VIEWING_CONFIRMED" ? true : opts.to === "VIEWING_PROPOSED" ? false : cand.viewingConfirmed,
+      viewingConfirmed: opts.to === "VIEWING_CONFIRMED" ? true : opts.to === "VIEWING_PROPOSED" || clearsViewing ? false : cand.viewingConfirmed,
+      // Going back to a stage before any viewing (for example after a cancellation) drops the old time.
+      ...(clearsViewing ? { viewingAt: null } : {}),
     },
   });
   await logAudit(cand.id, opts.actor, "status_change", `הסטטוס שונה מ״${STATUS_LABELS_HE[from]}״ ל״${STATUS_LABELS_HE[opts.to]}״`, {
     from,
     to: opts.to,
     reason: opts.reason ?? null,
+    clearedViewingAt: clearsViewing ? cand.viewingAt?.toISOString() : undefined,
     evidenceMessageId: opts.evidenceMessageId ?? null,
   });
   return updated;

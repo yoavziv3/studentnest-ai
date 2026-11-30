@@ -53,3 +53,6 @@ next-env.d.ts
 
 # Chrome extension: local webhook address (secret of the Make account)
 browser-extension/config.local.json
+
+# Course report drafts: contain team members' names and ID numbers
+docs/report/
