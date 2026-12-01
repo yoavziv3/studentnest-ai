@@ -4,11 +4,12 @@ import { prisma, parseJson } from "@/lib/db";
 import { PageHeader } from "@/components/layout/page-header";
 import { ModeBadge } from "@/components/layout/mode-badge";
 import { Card, CardHeader, CardBody, Badge } from "@/components/ui";
-import { AgentKeyPanel, ListingsKeyPanel, AllowlistEditor, CirclesKeyForm, DisconnectButton, MarkReadButton, ReviewQueue, SyncControls } from "@/components/crm/settings-panels";
+import { AgentKeyPanel, ListingsKeyPanel, ListingsSheetPanel, AllowlistEditor, CirclesKeyForm, DisconnectButton, MarkReadButton, ReviewQueue, SyncControls } from "@/components/crm/settings-panels";
 import { INSTINCT_STATUS } from "@/lib/integrations/instinct";
 import { GmailProvider } from "@/lib/integrations/gmail";
 import { aiMode, aiModel } from "@/lib/ai/analyze";
 import { fmtDate, relativeHe } from "@/lib/utils";
+import { sheetViewUrl, type SheetRef, type SheetSyncStatus } from "@/lib/listings/sheet-sync";
 
 const PROVIDER_META: Record<string, { title: string; desc: string; icon: React.ReactNode }> = {
   mock_whatsapp: { title: "וואטסאפ — דמו (קבצי דוגמה)", desc: "מדמה קליטת הודעות מקבצים ב-fixtures/whatsapp. אין חיבור לחשבון אמיתי.", icon: <FlaskConical size={20} /> },
@@ -36,7 +37,9 @@ export default async function SettingsPage() {
   const candOpts = candidates.map((c) => ({ id: c.id, label: c.apartment.address }));
   const order = ["mock_whatsapp", "mac_whatsapp", "circles", "mock_gmail", "make", "gmail"];
   const listingsConn = connections.find((c) => c.provider === "listings");
-  const listingsHealth = parseJson<{ lastReportAt?: string }>(listingsConn?.health ?? null, {});
+  const listingsHealth = parseJson<{ lastReportAt?: string; sheet?: SheetSyncStatus }>(listingsConn?.health ?? null, {});
+  const sheetRef = parseJson<SheetRef | null>(listingsConn?.lastSyncCursor ?? null, null);
+  const sheetOk = Boolean(sheetRef?.sheetId && listingsHealth.sheet && !listingsHealth.sheet.error);
   const sorted = connections.filter((c) => c.provider !== "listings").sort((a, b) => order.indexOf(a.provider) - order.indexOf(b.provider));
 
   return (
@@ -105,8 +108,8 @@ export default async function SettingsPage() {
         })}
 
         <Card className="fade-up">
-          <CardHeader icon={<Search size={20} />} title={<span className="flex items-center gap-2">איתור דירות (תהליך 1) <ModeBadge state={!listingsConn?.secretRef ? "disconnected" : listingsHealth.lastReportAt ? "connected" : "needs_setup"} /></span>} subtitle="תרחיש האיתור ב-Make שולח לכאן כל דירה חדשה שחילץ ממודעה. המודעות מופיעות תחת «דירות חדשות» בעמוד הדירות, וכרטיס נוצר רק כשאתם בוחרים להוסיף דירה למעקב." />
-          <CardBody><ListingsKeyPanel hasKey={Boolean(listingsConn?.secretRef)} lastReportAt={listingsHealth.lastReportAt ?? null} /></CardBody>
+          <CardHeader icon={<Search size={20} />} title={<span className="flex items-center gap-2">איתור דירות (תהליך 1) <ModeBadge state={sheetOk || (listingsConn?.secretRef && listingsHealth.lastReportAt) ? "connected" : listingsConn?.secretRef || sheetRef?.sheetId ? "needs_setup" : "disconnected"} /></span>} subtitle="הדירות מגיעות מתהליך האיתור בשתי דרכים: קריאה שוטפת של גיליון המאגר, או שליחה ישירה מהתרחיש ב-Make. המודעות מופיעות תחת «דירות חדשות» בעמוד הדירות, וכרטיס נוצר רק כשאתם בוחרים להוסיף דירה למעקב." />
+          <CardBody className="space-y-4"><ListingsKeyPanel hasKey={Boolean(listingsConn?.secretRef)} lastReportAt={listingsHealth.lastReportAt ?? null} /><ListingsSheetPanel sheetUrl={sheetRef?.sheetId ? sheetViewUrl(sheetRef) : null} status={listingsHealth.sheet ?? null} /></CardBody>
         </Card>
 
         <Card className="fade-up">

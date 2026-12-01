@@ -1,16 +1,24 @@
 "use client";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { BedDouble, Ruler, CalendarClock, ClipboardCheck, Sparkles, MessageSquareText, GripVertical, MessageCircle, Home, PhoneOff } from "lucide-react";
+import { BedDouble, Ruler, CalendarClock, ClipboardCheck, Sparkles, MessageSquareText, GripVertical, MessageCircle, Home, PhoneOff, Trash2 } from "lucide-react";
 import { ChatModal } from "./chat-modal";
+import { deleteCandidateAction } from "@/lib/actions";
 import { fmtDate, fmtMoney, cn, relativeHe } from "@/lib/utils";
 import { Badge } from "@/components/ui";
 import type { CandidateCardData } from "./types";
 
 export function CandidateCard({ c, dragging, handleProps }: { c: CandidateCardData; dragging?: boolean; handleProps?: Record<string, unknown> }) {
   const [chatOpen, setChatOpen] = useState(false);
+  const [deleting, startDelete] = useTransition();
+  const router = useRouter();
+  const remove = () => {
+    if (!confirm(`למחוק את "${c.address}" לצמיתות?\nיימחקו גם ההודעות, המשימות וההיסטוריה שלה. אי אפשר לשחזר.`)) return;
+    startDelete(async () => { const r = await deleteCandidateAction(c.id); if ("error" in r) alert(r.error); router.refresh(); });
+  };
   return (
-    <div className={cn("card p-3 overflow-hidden transition-shadow", dragging && "shadow-soft ring-2 ring-forest-300 rotate-[0.5deg]")}>
+    <div className={cn("card p-3 overflow-hidden transition-shadow", deleting && "opacity-40 pointer-events-none", dragging && "shadow-soft ring-2 ring-forest-300 rotate-[0.5deg]")}>
       <div className="flex gap-3">
         {c.imageUrl ? <img src={c.imageUrl} alt="" className="h-[4.75rem] w-[4.75rem] shrink-0 rounded-lg object-cover bg-sage-200" /> : <div className="h-[4.75rem] w-[4.75rem] shrink-0 rounded-lg bg-sage-200 grid place-items-center text-forest-700"><Home size={22} /></div>}
         <div className="min-w-0 flex-1 overflow-hidden">
@@ -45,7 +53,10 @@ export function CandidateCard({ c, dragging, handleProps }: { c: CandidateCardDa
         <button type="button" onClick={() => setChatOpen(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-forest-50 px-2.5 py-1 text-xs font-medium text-forest-800 hover:bg-forest-100">
           <MessageCircle size={13} /> צ׳אט{c.messageCount ? ` (${c.messageCount})` : ""}
         </button>
-        {c.lastMessageAt && <span className="text-[11px] text-ink-500">הודעה אחרונה {relativeHe(c.lastMessageAt)}</span>}
+        <span className="flex items-center gap-2">
+          {c.lastMessageAt && <span className="text-[11px] text-ink-500">הודעה אחרונה {relativeHe(c.lastMessageAt)}</span>}
+          {!dragging && <button type="button" onClick={remove} disabled={deleting} title="מחיקת הדירה" aria-label={`מחיקת הדירה ${c.address}`} className="rounded-lg p-1.5 text-ink-300 hover:bg-red-50 hover:text-red-700"><Trash2 size={14} /></button>}
+        </span>
       </div>
       {c.pendingProposals > 0 && <Badge tone="amber" className="mt-2"><Sparkles size={11} /> {c.pendingProposals} הצעות AI לאישור</Badge>}
       {!dragging && <ChatModal candidateId={c.id} title={c.address} open={chatOpen} onClose={() => setChatOpen(false)} />}

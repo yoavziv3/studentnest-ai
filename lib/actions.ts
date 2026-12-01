@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { changeStatus, createTask, logAudit, resolveProposal } from "@/lib/crm/service";
+import { changeStatus, createTask, deleteCandidate, logAudit, resolveProposal } from "@/lib/crm/service";
 import { CandidateStatusSchema, initialStatus } from "@/lib/crm/status";
 import { normalizeEmail, normalizePhone } from "@/lib/crm/phone";
 import { runIngestion } from "@/lib/ingestion/pipeline";
@@ -75,6 +75,16 @@ export async function archiveCandidateAction(candidateId: string) {
   await logAudit(candidateId, "user", "candidate", "הדירה הועברה לארכיון");
   revalidatePath("/apartments");
   redirect("/apartments");
+}
+
+/** Permanent removal of a card and everything stored for it. `thenRedirect` is used from the card's own page. */
+export async function deleteCandidateAction(candidateId: string, thenRedirect = false) {
+  const user = await requireUser();
+  const r = await deleteCandidate(user.id, candidateId);
+  if ("error" in r) return r;
+  for (const p of ["/apartments", "/discover", "/settings", "/"]) revalidatePath(p);
+  if (thenRedirect) redirect("/apartments");
+  return r;
 }
 
 export async function setStatusAction(candidateId: string, status: string) {
@@ -307,4 +317,25 @@ export async function dismissLeadAction(leadId: string) {
   revalidatePath("/apartments");
   revalidatePath("/discover");
   return { ok: true };
+}
+
+/** Settings → «איתור דירות»: which Google Sheet to read listings from (view-by-link), or none. */
+export async function saveListingsSheetAction(url: string) {
+  const user = await requireUser();
+  const { parseSheetUrl, setSheetConfig, syncSheet } = await import("@/lib/listings/sheet-sync");
+  const trimmed = url.trim();
+  const ref = trimmed ? parseSheetUrl(trimmed) : null;
+  if (trimmed && !ref) return { error: "זה לא נראה כמו קישור לגיליון Google Sheets" };
+  await setSheetConfig(user.id, ref);
+  const r = ref ? await syncSheet(user.id, { force: true }) : null;
+  for (const p of ["/settings", "/apartments", "/discover"]) revalidatePath(p);
+  return { ok: true, sync: r };
+}
+
+export async function syncListingsSheetAction() {
+  const user = await requireUser();
+  const { syncSheet } = await import("@/lib/listings/sheet-sync");
+  const r = await syncSheet(user.id, { force: true });
+  for (const p of ["/settings", "/apartments", "/discover"]) revalidatePath(p);
+  return r;
 }

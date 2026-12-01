@@ -16,7 +16,14 @@ WhatsApp Desktop syncs the backlog on launch and the agent catches up automatica
 
 Limits: the Mac must be on with WhatsApp Desktop running for live updates (otherwise there is a delay,
 not a loss); text messages only (media, voice notes are skipped); chats whose jid ends with `@lid` carry
-no phone number, so map them to an apartment explicitly on the Settings page.
+no phone number; the agent resolves them from WhatsApp's own address book (`ContactsV2.sqlite`, same folder,
+only the rows of the site's landlord phones), and a chat that is still not found can be mapped explicitly on the
+Settings page.
+
+**Only messages from the moment the apartment was added.** The site tells the agent when each apartment was
+added (`addedAt` on `GET /api/agent/contacts`), and the agent sends only messages of that landlord's chat dated
+from then on. Earlier messages of the same chat never leave the Mac. `historyDays` in the config applies only to
+chats listed by hand in `config.json`.
 
 ## Setup (≈5 minutes)
 1. Install WhatsApp for Mac from the App Store, sign in (QR), and let it finish syncing. Tick "open at login".

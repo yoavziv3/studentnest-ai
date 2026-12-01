@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { RefreshCw, KeyRound, Unplug, Plus, Trash2, Link2, RotateCcw, Check } from "lucide-react";
-import { disconnectAction, generateAgentKeyAction, linkConversationAction, markNotificationsReadAction, refreshChatsAction, removeAllowlistAction, resetDemoCursorAction, runSyncAction, saveCirclesKeyAction, toggleAllowlistAction, upsertAllowlistAction } from "@/lib/actions";
+import { disconnectAction, generateAgentKeyAction, linkConversationAction, markNotificationsReadAction, refreshChatsAction, removeAllowlistAction, resetDemoCursorAction, runSyncAction, saveCirclesKeyAction, saveListingsSheetAction, syncListingsSheetAction, toggleAllowlistAction, upsertAllowlistAction } from "@/lib/actions";
 import { Button, Input, Select, Switch, Badge } from "@/components/ui";
 import { fmtDate } from "@/lib/utils";
 
@@ -188,6 +188,34 @@ export function ListingsKeyPanel({ hasKey, lastReportAt }: { hasKey: boolean; la
           <li>גוף JSON עם שדה אחד, <span className="ltr font-mono">listing</span>, שממופה לתשובת מודול ה-AI. פירוט מלא ב-docs/LISTINGS.md.</li>
         </ol>
       </details>
+    </div>
+  );
+}
+
+export interface SheetStatus { at: string; rows: number; created: number; invalid: number; error: string | null }
+
+/** Which Google Sheet the site reads listings from. The sheet is only read (CSV export of a view-by-link sheet). */
+export function ListingsSheetPanel({ sheetUrl, status }: { sheetUrl: string | null; status: SheetStatus | null }) {
+  const [pending, start] = useTransition();
+  const [url, setUrl] = useState(sheetUrl ?? "");
+  const [msg, setMsg] = useState<string | null>(null);
+  const report = (r: { ran: boolean; created?: number; rows?: number; error?: string | null } | null | undefined) =>
+    !r ? "נשמר" : !r.ran ? "לא בוצע" : r.error ? `שגיאה: ${r.error}` : `נקראו ${r.rows} שורות, ${r.created} דירות חדשות`;
+  return (
+    <div className="space-y-3 text-sm border-t border-ivory-200 pt-4">
+      <p className="font-medium text-ink-900">קריאה שוטפת מגיליון Google Sheets</p>
+      <p className="text-ink-700">האתר קורא את גיליון מאגר הדירות כל כמה דקות ומוסיף ל«דירות חדשות» כל שורה שעוד לא קיימת. הגיליון צריך להיות פתוח לצפייה לכל מי שיש לו את הקישור. האתר רק קורא ממנו.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input className="ltr flex-1 min-w-[16rem]" placeholder="https://docs.google.com/spreadsheets/d/…" value={url} onChange={(e) => setUrl(e.target.value)} />
+        <Button size="sm" disabled={pending || url.trim() === (sheetUrl ?? "")} onClick={() => start(async () => { const r = await saveListingsSheetAction(url); setMsg("error" in r && r.error ? r.error : report("sync" in r ? r.sync : null)); })}>שמירה</Button>
+        {sheetUrl && <Button size="sm" variant="secondary" disabled={pending} onClick={() => start(async () => { setMsg(report(await syncListingsSheetAction())); })}><RefreshCw size={14} className={pending ? "animate-spin" : ""} /> סנכרון עכשיו</Button>}
+      </div>
+      {msg && <p className="text-xs text-forest-800 bg-forest-50 rounded-lg px-2 py-1 inline-block">{msg}</p>}
+      {sheetUrl && (
+        <p className={`rounded-xl p-3 ${status?.error ? "bg-red-50 text-red-800" : "bg-ivory-100 text-ink-700"}`}>
+          {!status ? "הגיליון עדיין לא נקרא." : status.error ? <>הקריאה האחרונה ({fmtDate(status.at)}) נכשלה: {status.error}</> : <>נקרא לאחרונה: <b>{fmtDate(status.at)}</b> · {status.rows} שורות בגיליון · {status.created} חדשות בקריאה הזו{status.invalid ? ` · ${status.invalid} שורות לא תקינות` : ""}</>}
+        </p>
+      )}
     </div>
   );
 }

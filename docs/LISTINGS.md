@@ -32,6 +32,28 @@ Using a data structure (not a hand-typed JSON string) matters: Make then escapes
 listing text. The site parses the model's answer itself, so no field-by-field mapping is needed.
 Cost: one extra Make operation per new listing.
 
+## Reading the discovery sheet directly
+The site can also read the discovery process's Google Sheet ("Apartments Database") without any change to the
+scenario. On Settings → «איתור דירות» paste the sheet link; the sheet must be **viewable by anyone with the link**.
+The site fetches it as CSV (`/export?format=csv`), never writes to it, and stores every row that is not a lead yet
+through the same validation and dedupe as the HTTP route. The link is kept on the user's `listings` connection in
+the database, not in this repository.
+
+- **When it runs:** when «הדירות שלי» or «חיפוש דירות» is opened, on every report of the Mac agent, and on
+  «סנכרון עכשיו»; at most one read every 5 minutes (the button ignores the limit). There is no scheduler on the
+  site, so with the Mac off and the site closed nothing is read until the next visit.
+- **Columns** are matched by header name, in the scenario's own field names (`address`, `monthly_rent`, `rooms`,
+  `furnished`, `contact_phone`, …). `TRUE`/`FALSE` become booleans, empty cells stay unknown, `features` is split on
+  commas. A row without an address is skipped. `match_score`, `status`, `id` and `created_at` are not read.
+- **Limits:** a row is identified by its listing URL, or by address + phone. Editing an existing row (a new price)
+  does not update a lead that already exists; changing its address or phone creates a second lead. Deleting a row
+  does not remove the lead. At most 20 new leads per read; the rest follow on the next read. Positions for the map
+  are filled when «חיפוש דירות» is opened.
+- **Failure:** a sheet that is no longer shared, or has no `address` column, is recorded as an error on the
+  Settings card; existing leads are untouched.
+
+Code: `lib/listings/sheet-sync.ts`; tests in `tests/sheet-sync.test.ts`.
+
 ## Contract
 Request: `{ "listing": <object or JSON text> }` in the scenario's own `ApartmentExtraction` shape:
 `source, source_url, address, city, monthly_rent, rooms, size_sqm, floor, furnished, pets_allowed,

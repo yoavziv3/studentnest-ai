@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { Check, X, Pencil, Plus, Sparkles, RotateCcw, Archive, CalendarClock, Trash2 } from "lucide-react";
-import { addNoteAction, addTaskAction, archiveCandidateAction, editTaskAction, resolveProposalAction, setStatusAction, setTaskStateAction, setViewingAction } from "@/lib/actions";
+import { addNoteAction, addTaskAction, archiveCandidateAction, deleteCandidateAction, editTaskAction, resolveProposalAction, setStatusAction, setTaskStateAction, setViewingAction } from "@/lib/actions";
 import { BOARD_COLUMNS, STATUS_LABELS_HE, TERMINAL_STATUSES } from "@/lib/crm/status";
 import { Badge, Button, Input, Select, Textarea, EmptyState } from "@/components/ui";
 import { AddCandidateModal, type CandidateFormDefaults } from "./add-candidate-modal";
@@ -23,6 +23,7 @@ export function EditButtons({ candidateId, defaults }: { candidateId: string; de
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}><Pencil size={15} /> עריכה</Button>
       <Button variant="ghost" onClick={() => { if (confirm("להעביר את הדירה לארכיון?")) start(() => { archiveCandidateAction(candidateId); }); }}><Archive size={15} /> ארכיון</Button>
+      <Button variant="ghost" className="text-red-700 hover:bg-red-50" onClick={() => { if (confirm("למחוק את הדירה לצמיתות? יימחקו גם ההודעות, המשימות וההיסטוריה שלה. אי אפשר לשחזר.")) start(() => { deleteCandidateAction(candidateId, true); }); }}><Trash2 size={15} /> מחיקה</Button>
       <AddCandidateModal open={open} onClose={() => setOpen(false)} candidateId={candidateId} defaults={defaults} />
     </>
   );

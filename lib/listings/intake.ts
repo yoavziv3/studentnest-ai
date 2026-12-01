@@ -65,7 +65,7 @@ export type IntakeResult =
   | { ok: false; issues: { path: string; message: string }[] };
 
 /** Validate one delivered listing and store it as a lead. Re-delivery of the same listing changes nothing. */
-export async function intakeListing(userId: string, listing: unknown): Promise<IntakeResult> {
+export async function intakeListing(userId: string, listing: unknown, opts: { geocode?: boolean } = {}): Promise<IntakeResult> {
   const parsed = ListingExtractionSchema.safeParse(coerceExtraction(listing));
   if (!parsed.success) return { ok: false, issues: parsed.error.issues.slice(0, 8).map((i) => ({ path: i.path.join("."), message: i.message })) };
   const x = parsed.data;
@@ -98,7 +98,7 @@ export async function intakeListing(userId: string, listing: unknown): Promise<I
       description: x.description ?? null,
     },
   });
-  await geocodeLead(lead.id);
+  if (opts.geocode !== false) await geocodeLead(lead.id); // the sheet sync leaves positions to the map page's backfill
   return { ok: true, leadId: lead.id, created: true, state: lead.state };
 }
 

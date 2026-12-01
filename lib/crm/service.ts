@@ -92,3 +92,22 @@ export async function resolveProposal(opts: { userId: string; proposalId: string
   }
   return prisma.proposal.update({ where: { id: p.id }, data: { state: opts.approve ? "approved" : "rejected", resolvedAt: new Date() } });
 }
+
+/**
+ * Permanently remove a card: its conversations and their messages, analyses, proposals, tasks, contacts and
+ * history. The chat approvals that pointed at it are removed too, so nothing more is read for it. A listing
+ * it came from is marked dismissed (it does not come back into «דירות חדשות», and the sheet sync still
+ * recognises it as known). The apartment row goes when no other card uses it.
+ */
+export async function deleteCandidate(userId: string, candidateId: string): Promise<{ ok: true; address: string } | { error: string }> {
+  const cand = await prisma.candidate.findFirst({ where: { id: candidateId, userId }, include: { apartment: true, conversations: { select: { id: true, externalChatId: true } } } });
+  if (!cand) return { error: "הדירה לא נמצאה" };
+  const chatIds = cand.conversations.map((c) => c.externalChatId);
+  await prisma.chatAllowlist.deleteMany({ where: { connection: { userId }, OR: [{ candidateId }, ...(chatIds.length ? [{ externalChatId: { in: chatIds } }] : [])] } });
+  await prisma.conversation.deleteMany({ where: { candidateId } });
+  await prisma.analysisRun.deleteMany({ where: { candidateId } });
+  await prisma.listingLead.updateMany({ where: { userId, candidateId }, data: { state: "dismissed", candidateId: null } });
+  await prisma.candidate.delete({ where: { id: candidateId } });
+  if ((await prisma.candidate.count({ where: { apartmentId: cand.apartmentId } })) === 0) await prisma.apartment.delete({ where: { id: cand.apartmentId } });
+  return { ok: true, address: cand.apartment.address };
+}

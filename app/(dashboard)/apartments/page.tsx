@@ -6,9 +6,11 @@ import { CrmBoard } from "@/components/crm/kanban";
 import type { CandidateCardData } from "@/components/crm/types";
 import { LeadsInbox } from "@/components/crm/leads-inbox";
 import { toLeadView } from "@/lib/listings/view";
+import { syncSheet } from "@/lib/listings/sheet-sync";
 
 export default async function ApartmentsPage() {
   const user = await requireUser();
+  await syncSheet(user.id); // new rows in the discovery sheet; at most one read every few minutes
   const cands = await prisma.candidate.findMany({
     where: { userId: user.id, archivedAt: null },
     include: { apartment: true, contacts: true, tasks: { where: { state: "open" } }, proposals: { where: { state: "pending" } }, analyses: { orderBy: { createdAt: "desc" }, take: 1 }, conversations: { include: { _count: { select: { messages: true } }, messages: { orderBy: { sentAt: "desc" }, take: 1 } } } },

@@ -56,3 +56,6 @@ browser-extension/config.local.json
 
 # Course report drafts: contain team members' names and ID numbers
 docs/report/
+
+# Database backups (personal data)
+backups/

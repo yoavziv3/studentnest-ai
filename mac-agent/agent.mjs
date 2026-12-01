@@ -25,9 +25,9 @@ const CORE_DATA_EPOCH = 978307200; // 2001-01-01 in unix seconds
 
 function log(...a) { console.log(new Date().toISOString(), ...a); }
 function readJson(p, fallback) { try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch { return fallback; } }
-function sql(query) {
-  if (!fs.existsSync(DB_PATH)) throw new Error(`WhatsApp Desktop database not found at ${DB_PATH}. Is WhatsApp (Mac App Store version) installed?`);
-  const out = execFileSync("/usr/bin/sqlite3", ["-readonly", "-json", DB_PATH, query], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+function sql(query, db = DB_PATH) {
+  if (!fs.existsSync(db)) throw new Error(`WhatsApp Desktop database not found at ${db}. Is WhatsApp (Mac App Store version) installed?`);
+  const out = execFileSync("/usr/bin/sqlite3", ["-readonly", "-json", db, query], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   return out.trim() ? JSON.parse(out) : [];
 }
 const esc = (s) => `'${String(s).replace(/'/g, "''")}'`;
@@ -51,24 +51,44 @@ function listChats(filter) {
 async function fetchSiteContacts(cfg) {
   const res = await fetch(new URL("/api/agent/contacts", cfg.siteUrl), { headers: { Authorization: `Bearer ${cfg.apiKey}` } });
   if (!res.ok) throw new Error(`contacts endpoint responded ${res.status}`);
-  return res.json(); // { contacts: [{phone, name, candidateId, address}], approvedChatIds: [] }
+  return res.json(); // { contacts: [{phone, name, candidateId, address, addedAt}], approvedChatIds: [] }
 }
 
-/** Resolve the chats to read: site landlord contacts (by phone, then by exact name) + explicit config chats. */
+/**
+ * WhatsApp stores many one-to-one chats under a privacy id ("…@lid") instead of the phone number.
+ * Its own address book (ContactsV2.sqlite, next to the chat database) links the two; only the rows
+ * for the site's landlord phones are read. Returns { "<lid jid>": "<phone jid>" }.
+ */
+function lidsForPhoneJids(phoneJids) {
+  const db = process.env.SN_WA_CONTACTS_DB || path.join(path.dirname(DB_PATH), "ContactsV2.sqlite");
+  if (!phoneJids.length || !fs.existsSync(db)) return {};
+  try {
+    const rows = sql(`SELECT ZWHATSAPPID wa, ZLID lid FROM ZWAADDRESSBOOKCONTACT WHERE ZLID IS NOT NULL AND ZWHATSAPPID IN (${phoneJids.map(esc).join(",")})`, db);
+    return Object.fromEntries(rows.map((r) => [r.lid, r.wa]));
+  } catch (e) { log("could not read WhatsApp contacts for @lid chats:", e.message); return {}; }
+}
+
+/** Resolve the chats to read: site landlord contacts (by phone, by the phone's @lid id, then by exact name) + explicit config chats. */
 function resolveSessions(cfg, site) {
   const phoneJids = site.contacts.filter((c) => c.phone).map((c) => `${c.phone.replace(/^\+/, "")}@s.whatsapp.net`);
   const names = site.contacts.map((c) => c.name).filter(Boolean);
   const explicit = [...(cfg.chats ?? []).map((c) => (typeof c === "string" ? c : c.jid)), ...(site.approvedChatIds ?? [])].filter(Boolean);
-  const wanted = [...new Set([...phoneJids, ...explicit])];
+  const lidToPhoneJid = lidsForPhoneJids(phoneJids);
+  const wanted = [...new Set([...phoneJids, ...Object.keys(lidToPhoneJid), ...explicit])];
   const byJid = wanted.length ? sql(`SELECT Z_PK pk, ZCONTACTJID jid, ZPARTNERNAME name FROM ZWACHATSESSION WHERE ZREMOVED = 0 AND ZCONTACTJID IN (${wanted.map(esc).join(",")})`) : [];
   const byName = names.length ? sql(`SELECT Z_PK pk, ZCONTACTJID jid, ZPARTNERNAME name FROM ZWACHATSESSION WHERE ZREMOVED = 0 AND ZSESSIONTYPE = 0 AND ZPARTNERNAME IN (${names.map(esc).join(",")})`) : [];
   const sessions = new Map();
   for (const s of [...byJid, ...byName]) if (s.jid) sessions.set(s.jid, s);
   // attach the matching site contact (gives a phone for @lid chats matched by name)
   for (const s of sessions.values()) {
-    const contact = site.contacts.find((c) => (c.phone && s.jid.startsWith(c.phone.replace(/^\+/, "") + "@")) || c.name === s.name);
+    const phoneJid = lidToPhoneJid[s.jid] ?? s.jid;
+    const contact = site.contacts.find((c) => (c.phone && phoneJid.startsWith(c.phone.replace(/^\+/, "") + "@")) || c.name === s.name);
     s.phone = phoneFromJid(s.jid) ?? contact?.phone ?? null;
     s.address = contact?.address ?? null;
+    // Only messages from the moment the apartment was added on the site are read; earlier ones never leave this Mac.
+    // A landlord chat without a known add time is not read at all (fail closed), rather than falling back to history.
+    s.isContact = Boolean(contact);
+    s.sinceSec = contact?.addedAt ? Math.floor(Date.parse(contact.addedAt) / 1000) - CORE_DATA_EPOCH : null;
   }
   return { sessions: [...sessions.values()], contactsTotal: site.contacts.length };
 }
@@ -81,10 +101,11 @@ async function syncOnce(cfg, state) {
   const sinceSec = Math.floor(Date.now() / 1000) - (cfg.historyDays ?? 30) * 86400 - CORE_DATA_EPOCH;
   const messages = [];
   for (const s of sessions) {
+    if (s.isContact && s.sinceSec == null) { log(`skipping ${s.name ?? s.jid}: the site did not say when its apartment was added`); continue; }
     const lastPk = state.lastPk?.[s.jid] ?? 0;
     const rows = sql(`SELECT m.Z_PK pk, m.ZSTANZAID stanza, m.ZISFROMME fromMe, m.ZMESSAGEDATE date, m.ZTEXT text, m.ZPUSHNAME pushName
       FROM ZWAMESSAGE m WHERE m.ZCHATSESSION = ${s.pk} AND m.ZMESSAGETYPE = 0 AND m.ZTEXT IS NOT NULL AND m.ZTEXT <> ''
-      AND m.Z_PK > ${lastPk} ${lastPk === 0 ? `AND m.ZMESSAGEDATE >= ${sinceSec}` : ""} ORDER BY m.Z_PK ASC LIMIT ${cfg.batchSize ?? 200}`);
+      AND m.Z_PK > ${lastPk} ${s.sinceSec != null ? `AND m.ZMESSAGEDATE >= ${s.sinceSec}` : lastPk === 0 ? `AND m.ZMESSAGEDATE >= ${sinceSec}` : ""} ORDER BY m.Z_PK ASC LIMIT ${cfg.batchSize ?? 200}`);
     for (const r of rows) {
       messages.push({
         externalChatId: s.jid,
