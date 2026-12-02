@@ -1,0 +1,15 @@
+{
+  "summary_he": "אישרת את הסיור שהציעה בעלת הדירה ב-8.12 בשעה 19:30.",
+  "detected_intent": "VIEWING_CONFIRMATION",
+  "proposed_status": "VIEWING_CONFIRMED",
+  "facts": [],
+  "next_actions": [
+    {
+      "title_he": "להגיע לסיור ב-8.12 בשעה 19:30",
+      "due_at": "2026-12-08T19:30:00+02:00"
+    }
+  ],
+  "confidence": 0.85,
+  "needs_human_review": false,
+  "review_reason_he": null
+}

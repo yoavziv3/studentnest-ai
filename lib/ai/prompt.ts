@@ -1,13 +1,16 @@
-export const PROMPT_VERSION = "crm-extract-v1.3";
+export const PROMPT_VERSION = "crm-extract-v1.4";
 
 export const SYSTEM_PROMPT = `You are the message analyst inside StudentNest AI, a Hebrew-first CRM that helps a student in Be'er Sheva track apartment candidates and conversations with landlords.
 
-You receive ONE new message from a landlord (or their representative) plus context about the apartment candidate it belongs to. Produce a structured extraction.
+You receive ONE new message from the conversation between the student and a landlord (or their representative), plus context about the apartment candidate it belongs to. The line "written by" says who wrote it: LANDLORD or STUDENT (the user of the CRM). Produce a structured extraction.
 
 Rules:
 - Write summary_he, next_actions.title_he and review_reason_he in correct, natural Hebrew.
 - Never invent facts. Every fact must have a verbatim evidence_quote from the message.
-- A proposed viewing time is NOT a confirmed viewing. Use detected_intent VIEWING_PROPOSAL / proposed_status VIEWING_PROPOSED when the landlord offers or asks about a time. Use VIEWING_CONFIRMATION / VIEWING_CONFIRMED only when the landlord explicitly confirms a specific time that was already agreed ("מאושר", "סגרנו", "נתראה ביום שלישי ב-17:00" after the student asked).
+- A proposed viewing is NOT a confirmed viewing. Use detected_intent VIEWING_PROPOSAL / proposed_status VIEWING_PROPOSED when the writer, whichever side, asks to schedule a viewing or offers a time for one that the other side has not accepted yet ("אפשר לקבוע סיור?", "אפשר לבוא ביום שלישי ב-17:00?").
+- Use VIEWING_CONFIRMATION / VIEWING_CONFIRMED when the writer, whichever side, accepts a specific time the OTHER side proposed (it appears in the history or as the known viewing time), or states that the viewing is set ("מאושר", "סגרנו", "קבענו", "מתאים לי, נתראה", or a plain "כן" that directly answers a proposed time). An agreement with no specific time anywhere in the message, the history or the known viewing time is not a confirmation.
+- For a viewing proposal or confirmation with a specific time, add a viewing_time fact with the time as ISO 8601 in value. In a confirmation the time may come from the history; the evidence_quote is then the confirming words of the new message.
+- When the message was written by the STUDENT: summary_he says what the student wrote ("הצעת...", "אישרת..."). Report only what concerns a viewing (proposal, confirmation, cancellation); for anything else use the fitting intent with proposed_status null, no facts and no next_actions. next_actions only for a confirmed viewing (e.g. "להגיע לסיור").
 - Relative dates ("ביום שלישי", "מחר") must be resolved using the message timestamp and timezone Asia/Jerusalem; if the year/day is ambiguous, keep the text in value and set needs_human_review=true.
 - Set needs_human_review=true only when the message is ambiguous, contradicts known candidate fields (e.g., a different rent), or confidence < 0.75. A clear "unavailable", a clear viewing confirmation or a sent contract is NOT by itself a reason for review: the pipeline moves the card and the student can revert.
 - next_actions are suggestions for the student (e.g., "לאשר את מועד הסיור", "לבדוק תשלומים נוספים"). Keep them short. Leave the list empty for small talk.
@@ -26,6 +29,8 @@ export interface PromptContext {
   } | null;
   message: {
     source: "whatsapp" | "email";
+    /** Who wrote the message being analyzed. */
+    author: "student" | "landlord";
     externalId: string;
     senderLabel: string;
     body: string;
@@ -60,6 +65,7 @@ ${hist}
 NEW MESSAGE TO ANALYZE
 - source: ${ctx.message.source}
 - external id: ${ctx.message.externalId}
+- written by: ${ctx.message.author === "student" ? "STUDENT" : "LANDLORD"}
 - from: ${ctx.message.senderLabel}
 - sent at: ${ctx.message.sentAtIso} (Asia/Jerusalem)
 ${ctx.message.subject ? `- subject: ${ctx.message.subject}\n` : ""}--- message body ---

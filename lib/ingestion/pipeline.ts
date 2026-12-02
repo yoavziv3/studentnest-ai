@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
-import { analyzeMessage, type AnalyzeResult } from "@/lib/ai/analyze";
+import { analyzeMessage, canAnalyze, type AnalyzeResult } from "@/lib/ai/analyze";
 import { AnalysisOutputSchema, ExtractionSchema, type Extraction } from "@/lib/ai/schema";
-import { isForwardTransition, PRE_CONTACT_STATUSES, STATUS_LABELS_HE, VIEWING_STATUSES, type CandidateStatus } from "@/lib/crm/status";
+import { isForwardTransition, PRE_CONTACT_STATUSES, STATUS_LABELS_HE, TERMINAL_STATUSES, VIEWING_STATUSES, type CandidateStatus } from "@/lib/crm/status";
 import { changeStatus, createTask, logAudit, notify, type ProposalPayload } from "@/lib/crm/service";
 import { normalizeEmail, normalizePhone } from "@/lib/crm/phone";
 import { providerForConnection, type IMessageProvider, type ProviderMessage } from "@/lib/integrations";
@@ -121,30 +121,44 @@ export async function runIngestion(opts: {
         push("link", `conversation ${m.externalChatId} -> ${link.candidateId ?? "UNLINKED"} (${link.reason})`, m.externalId);
         if (!link.candidateId) await notify(opts.userId, "שיחה לא משויכת דורשת בדיקה", `${m.chatTitle}: ${link.reason}`, "/settings#review");
       }
+      // A closed card (signed, rejected, unavailable) is done: whatever is written in that chat afterwards has nothing
+      // to do with the apartment, so it is neither stored nor sent to the model. Moving the card back to an open
+      // stage by hand resumes reading from the next message.
+      if (convo.candidateId) {
+        const closed = await prisma.candidate.findUnique({ where: { id: convo.candidateId }, select: { status: true } });
+        if (closed && TERMINAL_STATUSES.includes(closed.status as CandidateStatus)) {
+          skipped++;
+          push("skip", `dropped ${m.externalId} (card is ${closed.status}: not stored, not analyzed)`, m.externalId);
+          continue;
+        }
+      }
       // 3. Persist message
       const stored = await prisma.message.create({
         data: { conversationId: convo.id, provider: conn.provider, externalId: m.externalId, direction: m.direction, senderLabel: m.senderLabel, body: m.subject ? `${m.subject}\n\n${m.body}` : m.body, sentAt: new Date(m.sentAt), ingestionRunId: run.id },
       });
       if (convo.candidateId) await logAudit(convo.candidateId, "system", "message", `${m.direction === "inbound" ? "התקבלה" : "נשלחה"} הודעה (${source}) מ-${m.senderLabel}`, { messageId: stored.id, externalId: m.externalId });
-      if (m.direction !== "inbound") {
+      const author: "student" | "landlord" = m.direction === "inbound" ? "landlord" : "student";
+      if (author === "student" && convo.candidateId) {
         // Deterministic rule: the student wrote to the landlord → the candidate is at least CONTACTED.
-        if (convo.candidateId) {
-          const cand = await prisma.candidate.findUnique({ where: { id: convo.candidateId }, select: { status: true } });
-          if (cand && PRE_CONTACT_STATUSES.includes(cand.status as CandidateStatus)) {
-            await changeStatus({ userId: opts.userId, candidateId: convo.candidateId, to: "CONTACTED", actor: "system", reason: "נשלחה הודעה לבעל הדירה", evidenceMessageId: stored.id });
-            push("auto-apply", `status ${cand.status} -> CONTACTED (outbound message)`, m.externalId);
-          }
+        const cand = await prisma.candidate.findUnique({ where: { id: convo.candidateId }, select: { status: true } });
+        if (cand && PRE_CONTACT_STATUSES.includes(cand.status as CandidateStatus)) {
+          await changeStatus({ userId: opts.userId, candidateId: convo.candidateId, to: "CONTACTED", actor: "system", reason: "נשלחה הודעה לבעל הדירה", evidenceMessageId: stored.id });
+          push("auto-apply", `status ${cand.status} -> CONTACTED (outbound message)`, m.externalId);
         }
-        push("store", `stored outbound ${m.externalId} (not analyzed)`, m.externalId);
-        outputCount++;
-        continue;
       }
       // 4. AI / MOCK analysis
       const candidate = convo.candidateId
         ? await prisma.candidate.findUnique({ where: { id: convo.candidateId }, include: { apartment: true, contacts: true } })
         : null;
-      const history = await prisma.message.findMany({ where: { conversationId: convo.id, id: { not: stored.id } }, orderBy: { sentAt: "desc" }, take: 6 });
       const upstream = coerceExtraction(m.extraction);
+      // The student's own messages are read for one thing only: a viewing they proposed, confirmed or cancelled.
+      // That needs a linked card and an analyzer for the message; otherwise the message is just stored.
+      if (author === "student" && (!candidate || (!upstream && !canAnalyze(m.externalId)))) {
+        push("store", `stored outbound ${m.externalId} (not analyzed)`, m.externalId);
+        outputCount++;
+        continue;
+      }
+      const history = await prisma.message.findMany({ where: { conversationId: convo.id, id: { not: stored.id } }, orderBy: { sentAt: "desc" }, take: 6 });
       const external = upstream ? ExtractionSchema.safeParse(upstream) : null;
       if (external && !external.success) push("analyze", `extraction from ${m.extractedBy ?? "upstream"} failed validation; falling back to the site analyzer`, m.externalId);
       const analysis: AnalyzeResult = external?.success
@@ -153,7 +167,7 @@ export async function runIngestion(opts: {
         candidate: candidate
           ? { id: candidate.id, address: candidate.apartment.address, monthlyRent: candidate.apartment.monthlyRent, roomCount: candidate.apartment.roomCount, status: candidate.status, landlordName: candidate.contacts[0]?.name ?? "לא ידוע", viewingAt: candidate.viewingAt?.toISOString() ?? null }
           : null,
-        message: { source, externalId: m.externalId, senderLabel: m.senderLabel, body: m.body, sentAtIso: m.sentAt, subject: m.subject ?? null },
+        message: { source, author, externalId: m.externalId, senderLabel: m.senderLabel, body: m.body, sentAtIso: m.sentAt, subject: m.subject ?? null },
         recentHistory: history.reverse().map((h) => ({ direction: h.direction, body: h.body, sentAtIso: h.sentAt.toISOString() })),
       });
       const full = analysis.parsed ? AnalysisOutputSchema.safeParse({ ...analysis.parsed, candidate_id: candidate?.id ?? null, source, message_external_id: m.externalId }) : null;
@@ -180,7 +194,7 @@ export async function runIngestion(opts: {
         continue;
       }
       // 5. Deterministic business rules
-      if (candidate) await applyRules({ userId: opts.userId, candidateId: candidate.id, currentStatus: candidate.status as CandidateStatus, apartmentRent: candidate.apartment.monthlyRent, viewingAt: candidate.viewingAt, extraction: analysis.parsed, analysisId: rec.id, messageId: stored.id, externalId: m.externalId, push });
+      if (candidate) await applyRules({ userId: opts.userId, candidateId: candidate.id, currentStatus: candidate.status as CandidateStatus, apartmentRent: candidate.apartment.monthlyRent, viewingAt: candidate.viewingAt, author, extraction: analysis.parsed, analysisId: rec.id, messageId: stored.id, externalId: m.externalId, push });
       else push("rules", "no candidate linked -> no CRM changes, review required", m.externalId);
       outputCount++;
     } catch (e) {
@@ -213,6 +227,8 @@ export async function runIngestion(opts: {
   return { runId: run.id, provider: conn.provider, mode: provider.mode === "live" ? "live" : "mock", inputCount: fetched.messages.length, outputCount, skippedCount: skipped, failures, latencyMs, health: fetched.health, log };
 }
 
+const VIEWING_INTENTS: Extraction["detected_intent"][] = ["VIEWING_PROPOSAL", "VIEWING_CONFIRMATION", "VIEWING_CANCELLED"];
+
 /** Business rules: what to auto-apply vs. propose. Pure code, no model involved. */
 async function applyRules(a: {
   userId: string;
@@ -220,6 +236,8 @@ async function applyRules(a: {
   currentStatus: CandidateStatus;
   apartmentRent: number | null;
   viewingAt: Date | null;
+  /** Who wrote the analyzed message. The student's own messages only ever drive the viewing stage. */
+  author: "student" | "landlord";
   extraction: Extraction;
   analysisId: string;
   messageId: string;
@@ -227,6 +245,11 @@ async function applyRules(a: {
   push: (s: string, d: string, id?: string) => void;
 }) {
   const x = a.extraction;
+  const student = a.author === "student";
+  if (student && !VIEWING_INTENTS.includes(x.detected_intent)) {
+    a.push("rules", `student message, intent ${x.detected_intent} -> no CRM changes`, a.externalId);
+    return;
+  }
   const propose = async (payload: ProposalPayload, reason: string) => {
     await prisma.proposal.create({ data: { candidateId: a.candidateId, analysisId: a.analysisId, kind: payload.kind, payload: JSON.stringify(payload), evidenceMessageId: a.messageId, reason } });
     await logAudit(a.candidateId, "ai", "proposal", `הצעת AI ממתינה לאישור: ${payload.summary_he}`, { reason, evidenceMessageId: a.messageId });
@@ -237,10 +260,12 @@ async function applyRules(a: {
   await logAudit(a.candidateId, "ai", "analysis", x.summary_he, { intent: x.detected_intent, confidence: x.confidence, evidenceMessageId: a.messageId });
 
   // Status
-  if (x.proposed_status && x.proposed_status !== a.currentStatus) {
-    const to = x.proposed_status;
+  const to = x.proposed_status;
+  const forward = to ? isForwardTransition(a.currentStatus, to) : false;
+  // From the student's own message only a forward move into a viewing stage is taken.
+  const statusInScope = !student || (to != null && VIEWING_STATUSES.includes(to) && forward);
+  if (to && to !== a.currentStatus && statusInScope) {
     const studentDecision = STUDENT_DECISION_STATUSES.includes(to);
-    const forward = isForwardTransition(a.currentStatus, to);
     const canAuto = x.confidence >= AUTO_APPLY_MIN_CONFIDENCE && !studentDecision && forward;
     const summary = `שינוי סטטוס ל״${STATUS_LABELS_HE[to]}״`;
     if (canAuto) {
@@ -260,7 +285,7 @@ async function applyRules(a: {
   if (x.detected_intent === "VIEWING_CANCELLED" && VIEWING_STATUSES.includes(a.currentStatus) && !alreadyMovingBack) {
     const pending = await prisma.proposal.findMany({ where: { candidateId: a.candidateId, kind: "status", state: "pending" }, select: { payload: true } });
     if (!pending.some((p) => (JSON.parse(p.payload) as { to?: string }).to === "CONTACTED")) {
-      await propose({ kind: "status", from: a.currentStatus, to: "CONTACTED", summary_he: "בעל הדירה ביטל את הסיור: להחזיר את הדירה ל״נוצר קשר״ ולמחוק את המועד" }, "ביטול סיור");
+      await propose({ kind: "status", from: a.currentStatus, to: "CONTACTED", summary_he: `${student ? "ביטלת" : "בעל הדירה ביטל"} את הסיור: להחזיר את הדירה ל״נוצר קשר״ ולמחוק את המועד` }, "ביטול סיור");
     }
   }
 
@@ -280,12 +305,12 @@ async function applyRules(a: {
       const confirmed = x.detected_intent === "VIEWING_CONFIRMATION";
       if ((!conflict || confirmed) && x.confidence >= AUTO_APPLY_MIN_CONFIDENCE && (x.detected_intent === "VIEWING_PROPOSAL" || confirmed)) {
         await prisma.candidate.update({ where: { id: a.candidateId }, data: { viewingAt: new Date(iso), viewingConfirmed: confirmed } });
-        await logAudit(a.candidateId, "ai", "field_change", confirmed ? `מועד הסיור אושר על ידי בעל הדירה: ${f.value}` : `נרשם מועד סיור מוצע (טרם אושר): ${f.value}`, { field: "viewing_time", to: iso, confirmed, evidenceMessageId: a.messageId, evidence: f.evidence_quote });
+        await logAudit(a.candidateId, "ai", "field_change", confirmed ? `מועד הסיור אושר${student ? "" : " על ידי בעל הדירה"}: ${f.value}` : `נרשם מועד סיור ${student ? "שהצעת" : "מוצע"} (טרם אושר): ${f.value}`, { field: "viewing_time", to: iso, confirmed, evidenceMessageId: a.messageId, evidence: f.evidence_quote });
         a.push("auto-apply", `viewing_time=${iso} (${confirmed ? "confirmed" : "proposed"})`, a.externalId);
       } else {
         await propose({ kind: "field", field: "viewing_time", current: a.viewingAt?.toISOString() ?? null, proposed: iso, summary_he: `עדכון מועד סיור ל-${f.value}` }, conflict ? "סותר מועד קיים" : "נדרש אישור");
       }
-    } else if (f.field === "monthly_rent") {
+    } else if (f.field === "monthly_rent" && !student) {
       const n = Number(String(f.value).replace(/[^\d]/g, ""));
       if (n && a.apartmentRent && n !== a.apartmentRent) {
         await propose({ kind: "field", field: "monthly_rent", current: String(a.apartmentRent), proposed: String(n), summary_he: `שכר הדירה בהודעה (${n}) שונה מהרשום (${a.apartmentRent})` }, "סתירה עם נתון קיים");
@@ -295,6 +320,7 @@ async function applyRules(a: {
 
   // Tasks (idempotent per message). A low-confidence reading does not get to add to the to-do list; a confident one
   // that merely asks for a human look (a contract, for example) still does.
+  if (student && x.detected_intent !== "VIEWING_CONFIRMATION") return; // the student does not need a task about what they just wrote
   if (x.confidence < AUTO_APPLY_MIN_CONFIDENCE) {
     if (x.next_actions.length) a.push("task", `skipped ${x.next_actions.length} suggested task(s): low confidence`, a.externalId);
     return;

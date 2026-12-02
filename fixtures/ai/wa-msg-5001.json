@@ -1,0 +1,21 @@
+{
+  "summary_he": "הצעת לאבי לקיים סיור בדירה ב-9.12 בשעה 18:30.",
+  "detected_intent": "VIEWING_PROPOSAL",
+  "proposed_status": "VIEWING_PROPOSED",
+  "facts": [
+    {
+      "field": "viewing_time",
+      "value": "2026-12-09T18:30:00+02:00",
+      "evidence_quote": "סיור ב9.12 בשעה 18:30"
+    }
+  ],
+  "next_actions": [
+    {
+      "title_he": "לחכות לתשובה של אבי על המועד",
+      "due_at": null
+    }
+  ],
+  "confidence": 0.9,
+  "needs_human_review": false,
+  "review_reason_he": null
+}

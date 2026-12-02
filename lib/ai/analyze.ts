@@ -27,6 +27,10 @@ export function aiModel(): string {
   return process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
 }
 
+/** Whether a message can be analyzed at all: always with a key, in MOCK mode only when a recording exists for it. */
+export function canAnalyze(externalId: string): boolean {
+  return aiMode() === "live" || externalId in AI_RECORDINGS;
+}
 
 /**
  * Deterministic recorded fixture lookup for MOCK mode. Files are named by message external id.

@@ -1,0 +1,21 @@
+{
+  "summary_he": "שאלת את בעל הדירה אם יש חניה בבניין.",
+  "detected_intent": "QUESTION",
+  "proposed_status": "NEGOTIATING",
+  "facts": [
+    {
+      "field": "monthly_rent",
+      "value": "2000",
+      "evidence_quote": "2000"
+    }
+  ],
+  "next_actions": [
+    {
+      "title_he": "לחכות לתשובה",
+      "due_at": null
+    }
+  ],
+  "confidence": 0.9,
+  "needs_human_review": false,
+  "review_reason_he": null
+}

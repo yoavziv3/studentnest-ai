@@ -95,6 +95,63 @@ describe("ingestion pipeline (MOCK mode)", () => {
     void MockProvider;
   });
 
+  const AVI = { externalChatId: "972535550004@s.whatsapp.net", chatTitle: "אבי פרץ", counterpartPhone: "+972535550004" };
+  async function pushAvi(messages: { externalId: string; direction: "inbound" | "outbound"; body: string; sentAt: string }[]) {
+    const { PushProvider } = await import("@/lib/integrations/push");
+    const c = await conn("mock_whatsapp");
+    const provider = new PushProvider({ agent: "t", chats: [], messages: messages.map((m) => ({ ...AVI, senderLabel: m.direction === "outbound" ? "אני" : "אבי פרץ", ...m })) });
+    return runIngestion({ userId: USER, connectionId: c.id, trigger: "test", provider, ignoreCursor: true });
+  }
+
+  it("a viewing the student proposes moves the card to VIEWING_PROPOSED; the landlord's yes confirms it", async () => {
+    await pushAvi([{ externalId: "wa-msg-5001", direction: "outbound", body: "רציתי לשאול אם אפשר לקבוע סיור ב9.12 בשעה 18:30?", sentAt: "2026-12-02T14:49:00+02:00" }]);
+    let c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-004" }, include: { tasks: true } });
+    expect(c.status).toBe("VIEWING_PROPOSED");
+    expect(c.viewingAt?.toISOString()).toBe("2026-12-09T16:30:00.000Z");
+    expect(c.viewingConfirmed).toBe(false);
+    expect(c.tasks.filter((t) => t.source === "ai")).toHaveLength(0); // no task about what the student just wrote
+
+    await pushAvi([{ externalId: "wa-msg-5002", direction: "inbound", body: "כן", sentAt: "2026-12-02T14:50:00+02:00" }]);
+    c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-004" }, include: { tasks: true } });
+    expect(c.status).toBe("VIEWING_CONFIRMED");
+    expect(c.viewingConfirmed).toBe(true);
+    expect(c.viewingAt?.toISOString()).toBe("2026-12-09T16:30:00.000Z");
+  });
+
+  it("the student's own confirmation of a time the landlord proposed moves the card to VIEWING_CONFIRMED", async () => {
+    await prisma.candidate.update({ where: { id: "cand-004" }, data: { status: "VIEWING_PROPOSED", viewingAt: new Date("2026-12-08T19:30:00+02:00"), viewingConfirmed: false } });
+    await pushAvi([{ externalId: "wa-msg-5101", direction: "outbound", body: "היי, קבענו", sentAt: "2026-12-02T15:00:00+02:00" }]);
+    const c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-004" }, include: { tasks: true, auditEvents: true } });
+    expect(c.status).toBe("VIEWING_CONFIRMED");
+    expect(c.viewingConfirmed).toBe(true);
+    expect(c.viewingAt?.toISOString()).toBe("2026-12-08T17:30:00.000Z");
+    expect(c.tasks.some((t) => t.title.includes("להגיע לסיור"))).toBe(true);
+    expect(c.auditEvents.some((e) => e.type === "status_change" && e.actor === "ai")).toBe(true);
+  });
+
+  it("the student's other messages never move the card, change fields or add tasks", async () => {
+    const before = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-004" }, include: { tasks: true, proposals: true } });
+    const s = await pushAvi([{ externalId: "wa-msg-5201", direction: "outbound", body: "יש חניה בבניין? ראיתי דירה אחרת ב-2000", sentAt: "2026-12-02T15:05:00+02:00" }]);
+    expect(s.failures).toHaveLength(0);
+    const after = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-004" }, include: { tasks: true, proposals: true } });
+    expect(after.status).toBe(before.status);
+    expect(after.tasks).toHaveLength(before.tasks.length);
+    expect(after.proposals).toHaveLength(before.proposals.length);
+  });
+
+  it("a closed card (signed / rejected / unavailable) is no longer stored or analyzed, from either side", async () => {
+    for (const status of ["SIGNED", "REJECTED", "UNAVAILABLE"]) {
+      await prisma.candidate.update({ where: { id: "cand-004" }, data: { status } });
+      const runs = await prisma.analysisRun.count();
+      const s = await pushAvi([{ externalId: `closed-${status}`, direction: status === "REJECTED" ? "outbound" : "inbound", body: "אפשר לבוא לסיור מחר ב-17:00?", sentAt: "2026-12-03T10:00:00+02:00" }]);
+      expect(s.failures).toHaveLength(0);
+      expect(s.skippedCount).toBe(1);
+      expect(await prisma.analysisRun.count()).toBe(runs);
+      expect(await prisma.message.count({ where: { externalId: `closed-${status}` } })).toBe(0); // not kept
+      expect((await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-004" } })).status).toBe(status);
+    }
+  });
+
   it("records every analysis with model + prompt version and an ingestion run log", async () => {
     const runs = await prisma.ingestionRun.findMany();
     expect(runs.length).toBeGreaterThanOrEqual(5);
