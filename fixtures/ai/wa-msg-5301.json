@@ -1,0 +1,10 @@
+{
+  "summary_he": "אבי כתב שלדעתו עדיף לוותר על הדירה.",
+  "detected_intent": "OTHER",
+  "proposed_status": "REJECTED",
+  "facts": [],
+  "next_actions": [],
+  "confidence": 0.9,
+  "needs_human_review": false,
+  "review_reason_he": null
+}

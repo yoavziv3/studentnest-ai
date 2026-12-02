@@ -1,0 +1,10 @@
+{
+  "summary_he": "אבי כתב שהחתימה התקבלה והדירה שלך.",
+  "detected_intent": "CONTRACT_SENT",
+  "proposed_status": "SIGNED",
+  "facts": [],
+  "next_actions": [],
+  "confidence": 0.8,
+  "needs_human_review": true,
+  "review_reason_he": "כדאי לוודא שהתנאים בחוזה תואמים למה שסוכם."
+}

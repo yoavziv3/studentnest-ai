@@ -82,7 +82,7 @@ describe("ingestion pipeline (MOCK mode)", () => {
     expect(c.tasks.filter((t) => t.source === "ai")).toHaveLength(2);
   });
 
-  it("student decisions (SIGNED / REJECTED) are never applied automatically; outbound messages mark CONTACTED", async () => {
+  it("outbound messages mark CONTACTED", async () => {
     const { MockProvider } = await import("@/lib/integrations/mock");
     // simulate via push-style fixture: an outbound message to Avi (cand-004, SAVED)
     const { PushProvider } = await import("@/lib/integrations/push");
@@ -137,6 +137,19 @@ describe("ingestion pipeline (MOCK mode)", () => {
     expect(after.status).toBe(before.status);
     expect(after.tasks).toHaveLength(before.tasks.length);
     expect(after.proposals).toHaveLength(before.proposals.length);
+  });
+
+  it("the landlord's explicit word that the contract was signed closes the card as SIGNED; walking away still waits for approval", async () => {
+    await prisma.candidate.update({ where: { id: "cand-004" }, data: { status: "NEGOTIATING" } });
+    await pushAvi([{ externalId: "wa-msg-5301", direction: "inbound", body: "אני חושב שעדיף שתוותר על הדירה", sentAt: "2026-12-02T15:08:00+02:00" }]);
+    let c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-004" }, include: { proposals: true } });
+    expect(c.status).toBe("NEGOTIATING");
+    expect(c.proposals.some((p) => p.state === "pending" && p.payload.includes("REJECTED"))).toBe(true);
+
+    await pushAvi([{ externalId: "wa-msg-5302", direction: "inbound", body: "החתימה התקבלה והדירה שלך", sentAt: "2026-12-02T15:10:00+02:00" }]);
+    c = await prisma.candidate.findUniqueOrThrow({ where: { id: "cand-004" }, include: { proposals: true } });
+    expect(c.status).toBe("SIGNED");
+    expect(c.proposals.some((p) => p.state === "auto_applied" && p.payload.includes("SIGNED"))).toBe(true);
   });
 
   it("a closed card (signed / rejected / unavailable) is no longer stored or analyzed, from either side", async () => {

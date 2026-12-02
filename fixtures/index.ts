@@ -12,6 +12,8 @@ import ai5001 from "./ai/wa-msg-5001.json";
 import ai5002 from "./ai/wa-msg-5002.json";
 import ai5101 from "./ai/wa-msg-5101.json";
 import ai5201 from "./ai/wa-msg-5201.json";
+import ai5301 from "./ai/wa-msg-5301.json";
+import ai5302 from "./ai/wa-msg-5302.json";
 
 export const MESSAGE_FIXTURES: Record<string, unknown> = {
   "fixtures/whatsapp/run-1-viewing-proposal.json": wa1,
@@ -31,4 +33,6 @@ export const AI_RECORDINGS: Record<string, unknown> = {
   "wa-msg-5002": ai5002,
   "wa-msg-5101": ai5101,
   "wa-msg-5201": ai5201,
+  "wa-msg-5301": ai5301,
+  "wa-msg-5302": ai5302,
 };

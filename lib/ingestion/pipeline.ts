@@ -22,8 +22,11 @@ export interface IngestionSummary {
 export interface LogEntry { t: string; step: string; detail: string; messageId?: string }
 
 const AUTO_APPLY_MIN_CONFIDENCE = 0.75;
-/** Only the student decides to sign or walk away; every other forward move follows the conversation automatically. */
-const STUDENT_DECISION_STATUSES: CandidateStatus[] = ["SIGNED", "REJECTED"];
+/**
+ * Walking away is the student's decision and always waits for their approval. A signature follows the conversation
+ * like every other forward move, but only on the landlord's explicit word that the contract was signed.
+ */
+const STUDENT_DECISION_STATUSES: CandidateStatus[] = ["REJECTED"];
 
 /**
  * Cursor storage encoding. The D1 driver adapter infers column types from values, so a bare ISO
@@ -273,7 +276,7 @@ async function applyRules(a: {
       await prisma.proposal.create({ data: { candidateId: a.candidateId, analysisId: a.analysisId, kind: "status", payload: JSON.stringify({ kind: "status", from: a.currentStatus, to, summary_he: summary }), evidenceMessageId: a.messageId, state: "auto_applied", reason: `confidence ${x.confidence}`, resolvedAt: new Date() } });
       a.push("auto-apply", `status ${a.currentStatus} -> ${to}`, a.externalId);
     } else {
-      const why = studentDecision ? "החלטה שלך (חתימה/דחייה) — לא מבוצעת אוטומטית" : !forward ? "מעבר אחורה בתהליך" : x.review_reason_he ?? "רמת ביטחון נמוכה";
+      const why = studentDecision ? "החלטה שלך (דחייה) — לא מבוצעת אוטומטית" : !forward ? "מעבר אחורה בתהליך" : x.review_reason_he ?? "רמת ביטחון נמוכה";
       await propose({ kind: "status", from: a.currentStatus, to, summary_he: summary }, why);
     }
   }
