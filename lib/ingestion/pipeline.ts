@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { weekdayConflict } from "@/lib/ingestion/weekday";
 import { analyzeMessage, canAnalyze, type AnalyzeResult } from "@/lib/ai/analyze";
 import { AnalysisOutputSchema, ExtractionSchema, type Extraction } from "@/lib/ai/schema";
 import { isForwardTransition, PRE_CONTACT_STATUSES, STATUS_LABELS_HE, TERMINAL_STATUSES, VIEWING_STATUSES, type CandidateStatus } from "@/lib/crm/status";
@@ -197,7 +198,7 @@ export async function runIngestion(opts: {
         continue;
       }
       // 5. Deterministic business rules
-      if (candidate) await applyRules({ userId: opts.userId, candidateId: candidate.id, currentStatus: candidate.status as CandidateStatus, apartmentRent: candidate.apartment.monthlyRent, viewingAt: candidate.viewingAt, author, extraction: analysis.parsed, analysisId: rec.id, messageId: stored.id, externalId: m.externalId, push });
+      if (candidate) await applyRules({ userId: opts.userId, candidateId: candidate.id, currentStatus: candidate.status as CandidateStatus, apartmentRent: candidate.apartment.monthlyRent, viewingAt: candidate.viewingAt, author, body: m.body, extraction: analysis.parsed, analysisId: rec.id, messageId: stored.id, externalId: m.externalId, push });
       else push("rules", "no candidate linked -> no CRM changes, review required", m.externalId);
       outputCount++;
     } catch (e) {
@@ -241,6 +242,8 @@ async function applyRules(a: {
   viewingAt: Date | null;
   /** Who wrote the analyzed message. The student's own messages only ever drive the viewing stage. */
   author: "student" | "landlord";
+  /** Text of the analyzed message, for checks the model's output must pass. */
+  body: string;
   extraction: Extraction;
   analysisId: string;
   messageId: string;
@@ -300,6 +303,11 @@ async function applyRules(a: {
       const iso = /^\d{4}-\d{2}-\d{2}T/.test(f.value) ? f.value : null;
       if (!iso) {
         await propose({ kind: "field", field: "viewing_time", current: a.viewingAt?.toISOString() ?? null, proposed: f.value, summary_he: `מועד סיור שהוזכר: ${f.value}` }, "מועד לא חד-משמעי");
+        continue;
+      }
+      // The message names a weekday and the model's date falls on another one: never record it unasked.
+      if (weekdayConflict(`${a.body}\n${f.evidence_quote ?? ""}`, iso)) {
+        await propose({ kind: "field", field: "viewing_time", current: a.viewingAt?.toISOString() ?? null, proposed: iso, summary_he: `מועד סיור ${f.value}: היום בשבוע שבהודעה אינו תואם לתאריך, כדאי לבדוק מול ההודעה` }, "היום בשבוע אינו תואם לתאריך");
         continue;
       }
       const same = a.viewingAt && Math.abs(a.viewingAt.getTime() - Date.parse(iso)) < 60_000;

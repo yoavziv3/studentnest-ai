@@ -55,11 +55,11 @@ export default async function OverviewPage() {
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3 fade-up">
-          <CardHeader icon={<Home size={20} />} title="הדירות הפעילות" subtitle="לפי עדכון אחרון" action={<Link href="/apartments" className="text-sm font-medium text-forest-700 flex items-center gap-1">לכל הדירות <ArrowLeft size={14} /></Link>} />
+          <CardHeader icon={<Home size={20} />} title="הדירות הפעילות" subtitle="לפי עדכון אחרון" action={<Link prefetch={false} href="/apartments" className="text-sm font-medium text-forest-700 flex items-center gap-1">לכל הדירות <ArrowLeft size={14} /></Link>} />
           <CardBody className="space-y-3">
             {active.length === 0 && <EmptyState title="עדיין אין דירות במעקב" body="הוסיפו דירה ראשונה כדי להתחיל" />}
             {active.slice(0, 5).map((c) => (
-              <Link key={c.id} href={`/apartments/${c.id}`} className="flex items-center gap-4 rounded-xl border border-ivory-200 p-3 hover:bg-ivory-50 transition-colors">
+              <Link prefetch={false} key={c.id} href={`/apartments/${c.id}`} className="flex items-center gap-4 rounded-xl border border-ivory-200 p-3 hover:bg-ivory-50 transition-colors">
                 {c.apartment.imageUrl ? <img src={c.apartment.imageUrl} alt="" className="h-16 w-20 rounded-lg object-cover bg-sage-200" /> : <div className="h-16 w-20 rounded-lg bg-sage-200" />}
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold truncate">{c.apartment.address}</p>
@@ -109,7 +109,7 @@ export default async function OverviewPage() {
                       {n.body && <p className="text-xs text-ink-500 truncate">{n.body}</p>}
                       <p className="text-xs text-ink-300">{relativeHe(n.createdAt)}</p>
                     </div>
-                    {n.href && <Link href={n.href} className="mr-auto text-xs text-forest-700 self-center">פתיחה</Link>}
+                    {n.href && <Link prefetch={false} href={n.href} className="mr-auto text-xs text-forest-700 self-center">פתיחה</Link>}
                   </li>
                 ))}
               </ul>

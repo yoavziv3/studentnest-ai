@@ -34,7 +34,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="space-y-6">
-      <Link href="/apartments" className="inline-flex items-center gap-1 text-sm text-ink-500 hover:text-forest-700"><ArrowRight size={14} /> חזרה ללוח הדירות</Link>
+      <Link prefetch={false} href="/apartments" className="inline-flex items-center gap-1 text-sm text-ink-500 hover:text-forest-700"><ArrowRight size={14} /> חזרה ללוח הדירות</Link>
 
       <Card className="overflow-hidden fade-up">
         <div className="grid md:grid-cols-[320px_1fr]">

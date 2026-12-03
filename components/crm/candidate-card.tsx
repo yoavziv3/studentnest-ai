@@ -23,7 +23,7 @@ export function CandidateCard({ c, dragging, handleProps }: { c: CandidateCardDa
         {c.imageUrl ? <img src={c.imageUrl} alt="" className="h-[4.75rem] w-[4.75rem] shrink-0 rounded-lg object-cover bg-sage-200" /> : <div className="h-[4.75rem] w-[4.75rem] shrink-0 rounded-lg bg-sage-200 grid place-items-center text-forest-700"><Home size={22} /></div>}
         <div className="min-w-0 flex-1 overflow-hidden">
           <div className="flex items-start justify-between gap-1">
-            <Link href={`/apartments/${c.id}`} className="font-semibold leading-tight hover:text-forest-700 line-clamp-2 break-words">{c.address}</Link>
+            <Link prefetch={false} href={`/apartments/${c.id}`} className="font-semibold leading-tight hover:text-forest-700 line-clamp-2 break-words">{c.address}</Link>
             {handleProps && <button {...handleProps} className="shrink-0 cursor-grab touch-none text-ink-300 hover:text-ink-500" aria-label="גרירה"><GripVertical size={16} /></button>}
           </div>
           <p className="text-xs text-ink-500 mt-0.5 truncate">{c.neighborhood ?? "באר שבע"}{c.landlordName ? ` · ${c.landlordName}` : ""}</p>

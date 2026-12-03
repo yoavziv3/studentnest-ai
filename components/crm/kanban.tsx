@@ -50,7 +50,7 @@ export function CrmBoard({ initial }: { initial: CandidateCardData[] }) {
     setItems(initial);
   }
   useEffect(() => {
-    const t = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 45_000);
+    const t = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 60_000);
     return () => clearInterval(t);
   }, [router]);
   const [view, setView] = useState<"kanban" | "list">("kanban");
@@ -154,7 +154,7 @@ export function CrmBoard({ initial }: { initial: CandidateCardData[] }) {
             <tbody className="divide-y divide-ivory-200">
               {filtered.map((c) => (
                 <tr key={c.id} className="hover:bg-ivory-50">
-                  <td className="px-4 py-2.5"><Link href={`/apartments/${c.id}`} className="font-medium hover:text-forest-700">{c.address}</Link><div className="text-xs text-ink-500">{c.neighborhood} · {c.landlordName}</div></td>
+                  <td className="px-4 py-2.5"><Link prefetch={false} href={`/apartments/${c.id}`} className="font-medium hover:text-forest-700">{c.address}</Link><div className="text-xs text-ink-500">{c.neighborhood} · {c.landlordName}</div></td>
                   <td className="px-4 py-2.5">
                     <Select value={c.status} onChange={(e) => { const to = e.target.value; setItems((xs) => xs.map((x) => (x.id === c.id ? { ...x, status: to } : x))); startTransition(() => { setStatusAction(c.id, to); }); }} className="h-9 py-1 w-44">
                       {[...BOARD_COLUMNS, ...TERMINAL_STATUSES].map((s) => <option key={s} value={s}>{STATUS_LABELS_HE[s]}</option>)}

@@ -20,7 +20,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_PATH = process.env.SN_AGENT_CONFIG || path.join(HERE, "config.json");
 const STATE_PATH = process.env.SN_AGENT_STATE || path.join(HERE, "state.json");
 const DB_PATH = process.env.SN_WA_DB || path.join(os.homedir(), "Library/Group Containers/group.net.whatsapp.WhatsApp.shared/ChatStorage.sqlite");
-const AGENT_VERSION = "mac-whatsapp-agent/1.0";
+const AGENT_VERSION = "mac-whatsapp-agent/1.1";
 const CORE_DATA_EPOCH = 978307200; // 2001-01-01 in unix seconds
 
 function log(...a) { console.log(new Date().toISOString(), ...a); }
@@ -51,7 +51,7 @@ function listChats(filter) {
 async function fetchSiteContacts(cfg) {
   const res = await fetch(new URL("/api/agent/contacts", cfg.siteUrl), { headers: { Authorization: `Bearer ${cfg.apiKey}` } });
   if (!res.ok) throw new Error(`contacts endpoint responded ${res.status}`);
-  return res.json(); // { contacts: [{phone, name, candidateId, address, addedAt}], approvedChatIds: [] }
+  return res.json(); // { contacts: [{phone, name, candidateId, address, addedAt, closed}], approvedChatIds: [] }
 }
 
 /**
@@ -89,6 +89,8 @@ function resolveSessions(cfg, site) {
     // A landlord chat without a known add time is not read at all (fail closed), rather than falling back to history.
     s.isContact = Boolean(contact);
     s.sinceSec = contact?.addedAt ? Math.floor(Date.parse(contact.addedAt) / 1000) - CORE_DATA_EPOCH : null;
+    // A closed card (signed, rejected, unavailable): the chat is personal again and is not read.
+    s.closed = Boolean(contact?.closed);
   }
   return { sessions: [...sessions.values()], contactsTotal: site.contacts.length };
 }
@@ -96,11 +98,20 @@ function resolveSessions(cfg, site) {
 async function syncOnce(cfg, state) {
   const site = await fetchSiteContacts(cfg);
   const { sessions, contactsTotal } = resolveSessions(cfg, site);
-  const chats = sessions.map((s) => ({ externalChatId: s.jid, title: s.name || s.jid, counterpartPhone: s.phone }));
+  const open = sessions.filter((s) => !s.closed);
+  const chats = open.map((s) => ({ externalChatId: s.jid, title: s.name || s.jid, counterpartPhone: s.phone }));
+  // Closed cards: nothing is read. Only the cursor moves to the newest message id, so that if the card is
+  // reopened later, what was written while it was closed still never leaves this Mac.
+  state.lastPk = state.lastPk ?? {};
+  let cursorsMoved = false;
+  for (const s of sessions.filter((x) => x.closed)) {
+    const top = sql(`SELECT MAX(Z_PK) pk FROM ZWAMESSAGE WHERE ZCHATSESSION = ${s.pk}`)[0]?.pk ?? 0;
+    if (top > (state.lastPk[s.jid] ?? 0)) { state.lastPk[s.jid] = top; cursorsMoved = true; }
+  }
   if (sessions.length === 0) log(`site has ${contactsTotal} landlord contacts; none found in WhatsApp yet — sending heartbeat only`);
   const sinceSec = Math.floor(Date.now() / 1000) - (cfg.historyDays ?? 30) * 86400 - CORE_DATA_EPOCH;
   const messages = [];
-  for (const s of sessions) {
+  for (const s of open) {
     if (s.isContact && s.sinceSec == null) { log(`skipping ${s.name ?? s.jid}: the site did not say when its apartment was added`); continue; }
     const lastPk = state.lastPk?.[s.jid] ?? 0;
     const rows = sql(`SELECT m.Z_PK pk, m.ZSTANZAID stanza, m.ZISFROMME fromMe, m.ZMESSAGEDATE date, m.ZTEXT text, m.ZPUSHNAME pushName
@@ -120,6 +131,12 @@ async function syncOnce(cfg, state) {
       });
     }
   }
+  // Nothing new: report to the site only every few minutes (it shows the agent as connected), not every pass.
+  const heartbeatMs = (cfg.heartbeatSeconds ?? 300) * 1000;
+  if (messages.length === 0 && state.lastReportAt && Date.now() - Date.parse(state.lastReportAt) < heartbeatMs) {
+    if (cursorsMoved) fs.writeFileSync(STATE_PATH, JSON.stringify(state, null, 2));
+    return;
+  }
   const payload = { agent: AGENT_VERSION, host: os.hostname(), chats, messages: messages.map(({ _pk, ...m }) => m) };
   const res = await fetch(new URL("/api/ingest/webhook", cfg.siteUrl), {
     method: "POST",
@@ -130,12 +147,11 @@ async function syncOnce(cfg, state) {
   if (!res.ok) throw new Error(`site responded ${res.status}: ${text.slice(0, 300)}`);
   const result = JSON.parse(text);
   // advance cursors only after the site accepted the batch
-  state.lastPk = state.lastPk ?? {};
   for (const m of messages) state.lastPk[m.externalChatId] = Math.max(state.lastPk[m.externalChatId] ?? 0, m._pk);
-  state.lastSyncAt = new Date().toISOString();
+  state.lastSyncAt = state.lastReportAt = new Date().toISOString();
   fs.writeFileSync(STATE_PATH, JSON.stringify(state, null, 2));
-  if (sessions.length) log(`chats: ${sessions.map((s) => `${s.name ?? s.jid}${s.address ? ` → ${s.address}` : ""}`).join(" | ")}`);
-  log(`sent ${messages.length} messages from ${sessions.length} chats → accepted ${result.outputCount ?? "?"}, duplicates ${result.skippedCount ?? "?"}${result.autoApproved ? `, auto-approved ${result.autoApproved}` : ""}${result.notAllowlisted?.length ? `, awaiting approval on site: ${result.notAllowlisted.join(", ")}` : ""}`);
+  if (open.length) log(`chats: ${open.map((s) => `${s.name ?? s.jid}${s.address ? ` → ${s.address}` : ""}`).join(" | ")}`);
+  log(`sent ${messages.length} messages from ${open.length} chats → accepted ${result.outputCount ?? "?"}, duplicates ${result.skippedCount ?? "?"}${result.autoApproved ? `, auto-approved ${result.autoApproved}` : ""}${result.notAllowlisted?.length ? `, awaiting approval on site: ${result.notAllowlisted.join(", ")}` : ""}`);
 }
 
 async function main() {

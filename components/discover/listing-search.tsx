@@ -67,7 +67,7 @@ function ListingCard({ l, busy, selected, onAdd, onDismiss, onRestore }: { l: Le
         </p>
         {l.sourceUrl && <a href={l.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-forest-700 hover:underline"><ExternalLink size={13} /> למודעה</a>}
         {l.state === "new" && <><Button size="sm" variant="ghost" disabled={busy} onClick={onDismiss}><X size={14} /> לא רלוונטי</Button><Button size="sm" disabled={busy} onClick={onAdd}><Plus size={14} /> הוסף למעקב</Button></>}
-        {l.state === "added" && l.candidateId && <Link href={`/apartments/${l.candidateId}`} className="inline-flex h-8 items-center rounded-xl bg-forest-100 px-3 text-sm font-medium text-forest-800 hover:bg-forest-200">לכרטיס הדירה</Link>}
+        {l.state === "added" && l.candidateId && <Link prefetch={false} href={`/apartments/${l.candidateId}`} className="inline-flex h-8 items-center rounded-xl bg-forest-100 px-3 text-sm font-medium text-forest-800 hover:bg-forest-200">לכרטיס הדירה</Link>}
         {l.state === "dismissed" && <Button size="sm" variant="secondary" disabled={busy} onClick={onRestore}><RotateCcw size={14} /> החזר לרשימה</Button>}
       </div>
     </article>
@@ -185,7 +185,7 @@ export function ListingSearch({ leads }: { leads: LeadView[] }) {
         {leads.length === 0 ? (
           <div className="card p-6 text-sm text-ink-700">
             <p className="font-semibold text-ink-900">המאגר ריק כרגע</p>
-            <p className="mt-1">מודעות יופיעו כאן כשתרחיש איתור הדירות ישלח אותן לאתר. החיבור מוגדר ב<Link href="/settings" className="text-forest-700 underline">הגדרות</Link>, בכרטיס ״איתור דירות (תהליך 1)״.</p>
+            <p className="mt-1">מודעות יופיעו כאן כשתרחיש איתור הדירות ישלח אותן לאתר. החיבור מוגדר ב<Link prefetch={false} href="/settings" className="text-forest-700 underline">הגדרות</Link>, בכרטיס ״איתור דירות (תהליך 1)״.</p>
           </div>
         ) : shown.length === 0 ? (
           <div className="card p-6 text-sm text-ink-700">
