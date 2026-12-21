@@ -28,7 +28,7 @@ interface Step { step: string; ok: boolean; note?: string }
 export async function processListingText(
   userId: string,
   input: { text: string; source?: string | null; sourceUrl?: string | null },
-  opts: { trigger: "manual" | "webhook" | "test"; callModel?: CallModel; fetchImpl?: typeof fetch },
+  opts: { trigger: "manual" | "webhook" | "test"; callModel?: CallModel; fetchImpl?: typeof fetch; skipOutreach?: boolean },
 ): Promise<ProcessOutcome> {
   const t0 = Date.now();
   const text = (input.text ?? "").trim();
@@ -63,7 +63,7 @@ export async function processListingText(
   }
   steps.push({ step: "validate", ok: true });
 
-  const r = await intakeListing(userId, listing, { alert: true, fetchImpl: opts.fetchImpl });
+  const r = await intakeListing(userId, listing, { alert: true, fetchImpl: opts.fetchImpl, outreach: !opts.skipOutreach, outreachScore: "site" });
   if (!r.ok) {
     const note = r.issues.map((i) => `${i.path}: ${i.message}`).join("; ");
     steps.push({ step: "store", ok: false, note });
@@ -75,6 +75,7 @@ export async function processListingText(
   }
   steps.push({ step: "dedupe", ok: true, note: "מודעה חדשה" }, { step: "store", ok: true, note: r.leadId });
   steps.push({ step: "score", ok: true, note: r.score == null ? "אין העדפות חיפוש, לא חושב ציון" : `${r.score}/100` });
+  if (r.outreach) steps.push({ step: "outreach", ok: r.outreach.status === "draft_saved", note: r.outreach.status });
   steps.push({ step: "alert", ok: r.alert?.email !== "failed", note: r.alert ? `התראה באתר; מייל: ${r.alert.email}${r.alert.error ? ` (${r.alert.error})` : ""}` : "מתחת לסף, ללא התראה" });
   return finish({ status: "created", leadId: r.leadId, score: r.score ?? null, alert: r.alert ?? null, listing, corrections: x.corrections, runId: run.id }, { output: 1, tokens });
 }

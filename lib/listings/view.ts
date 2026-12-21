@@ -5,6 +5,7 @@ import { kmFromUniversity } from "@/lib/geo/geocode";
 /** A delivered listing as the UI shows it (plain data, safe to pass to client components). */
 export interface LeadView {
   id: string;
+  outreach?: LeadDetails["outreach"];
   state: "new" | "added" | "dismissed";
   candidateId: string | null;
   source: string | null;
@@ -56,6 +57,7 @@ export function toLeadView(l: LeadRow): LeadView {
     d.brokerage_fee === false ? "ללא תיווך" : d.brokerage_fee === true ? "דמי תיווך" : null,
   ].filter((t): t is string => Boolean(t));
   return {
+    outreach: d.outreach,
     id: l.id, state: l.state === "added" || l.state === "dismissed" ? l.state : "new", candidateId: l.candidateId, source: l.source, sourceUrl: l.sourceUrl,
     address: l.address, city: l.city, monthlyRent: l.monthlyRent, roomCount: l.roomCount, sqm: l.sqm, furnished: l.furnished,
     petsAllowed: d.pets_allowed ?? null, shelter: d.shelter_available ?? null, brokerageFee: d.brokerage_fee ?? null,

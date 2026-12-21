@@ -6,6 +6,8 @@ import { initialStatus } from "@/lib/crm/status";
 import { coerceExtraction } from "@/lib/integrations/push";
 import { geocodeAddress } from "@/lib/geo/geocode";
 import { alertIfMatch, getPreferences, scoreLead, type AlertResult } from "@/lib/listings/score";
+import { normalizeLocation, prepareOutreach, type Outreach } from "./outreach-rules";
+import { outreachModel } from "./outreach-model";
 
 /**
  * Output contract of the apartment-discovery process (Make scenario "POC BGU YMM", data structure
@@ -16,6 +18,7 @@ const num = z.number().finite().nullable().optional();
 const bool = z.boolean().nullable().optional();
 const text = z.string().trim().max(5000).nullable().optional();
 export const ListingExtractionSchema = z.object({
+  match_score: z.unknown().optional(),
   source: text,
   source_url: text,
   address: z.string().trim().min(2).max(300),
@@ -41,6 +44,7 @@ export type ListingExtraction = z.infer<typeof ListingExtractionSchema>;
 export const ListingIntakeSchema = z.object({ listing: z.unknown() });
 
 export interface LeadDetails {
+  outreach?: Outreach;
   floor?: number | null;
   pets_allowed?: boolean | null;
   shelter_available?: boolean | null;
@@ -62,17 +66,22 @@ export function leadDedupeKey(x: Pick<ListingExtraction, "source_url" | "address
 const positiveInt = (n: number | null | undefined) => (typeof n === "number" && n > 0 ? Math.round(n) : null);
 
 export type IntakeResult =
-  | { ok: true; leadId: string; created: boolean; state: string; score?: number | null; alert?: AlertResult | null }
+  | { ok: true; leadId: string; created: boolean; state: string; score?: number | null; alert?: AlertResult | null; outreach: Outreach | null }
   | { ok: false; issues: { path: string; message: string }[] };
 
-/** Validate one delivered listing and store it as a lead. Re-delivery of the same listing changes nothing. */
-export async function intakeListing(userId: string, listing: unknown, opts: { geocode?: boolean; alert?: boolean; fetchImpl?: typeof fetch } = {}): Promise<IntakeResult> {
+/**
+ * Validate one delivered listing and store it as a lead. Re-delivery of the same listing changes nothing.
+ * `outreach` runs process 2 (a draft message to the landlord). Its score is `listing.match_score` as delivered
+ * (Make), unless `outreachScore` gives the score this site computed (process 1 run inside the site).
+ */
+export async function intakeListing(userId: string, listing: unknown, opts: { geocode?: boolean; alert?: boolean; fetchImpl?: typeof fetch; outreach?: boolean; outreachScore?: "listing" | "site" } = {}): Promise<IntakeResult> {
   const parsed = ListingExtractionSchema.safeParse(coerceExtraction(listing));
   if (!parsed.success) return { ok: false, issues: parsed.error.issues.slice(0, 8).map((i) => ({ path: i.path.join("."), message: i.message })) };
   const x = parsed.data;
   const dedupeKey = leadDedupeKey(x);
   const existing = await prisma.listingLead.findUnique({ where: { userId_dedupeKey: { userId, dedupeKey } } });
-  if (existing) return { ok: true, leadId: existing.id, created: false, state: existing.state };
+  if (existing) return { ok: true, leadId: existing.id, created: false, state: existing.state,
+    outreach: (JSON.parse(existing.details ?? "{}") as LeadDetails).outreach ?? null };
   const details: LeadDetails = {
     floor: x.floor ?? null,
     pets_allowed: x.pets_allowed ?? null,
@@ -99,10 +108,26 @@ export async function intakeListing(userId: string, listing: unknown, opts: { ge
       description: x.description ?? null,
     },
   });
-  if (opts.geocode !== false) await geocodeLead(lead.id); // the sheet sync leaves positions to the map page's backfill
   const match = await scoreLead(lead, await getPreferences(userId));
+  if (opts.outreach) {
+    const source = opts.outreachScore === "site" ? { ...x, match_score: match?.score ?? null } : x;
+    const city = normalizeLocation(x.city);
+    const address = normalizeLocation(x.address);
+    details.outreach = await prepareOutreach(source, async () => {
+      const otherLeads = await prisma.listingLead.findMany({
+        where: { userId, id: { not: lead.id } },
+        select: { address: true, city: true },
+      });
+      return otherLeads.some((other) => normalizeLocation(other.address) === address &&
+        (!city || !other.city || normalizeLocation(other.city) === city));
+    }, outreachModel());
+    await prisma.listingLead.update({
+      where: { id: lead.id }, data: { details: JSON.stringify(details) },
+    });
+  }
+  if (opts.geocode !== false) await geocodeLead(lead.id); // the sheet sync leaves positions to the map page's backfill
   const alert = opts.alert ? await alertIfMatch(userId, lead.id, { fetchImpl: opts.fetchImpl }) : null;
-  return { ok: true, leadId: lead.id, created: true, state: lead.state, score: match?.score ?? null, alert };
+  return { ok: true, leadId: lead.id, created: true, state: lead.state, score: match?.score ?? null, alert, outreach: details.outreach ?? null };
 }
 
 /** Look up a lead's position once. "error" (service unreachable) is left for a later retry; "not_found" is final. */
@@ -167,7 +192,7 @@ export async function addLeadToPipeline(userId: string, leadId: string): Promise
   });
   const cand = await prisma.candidate.create({
     data: {
-      userId, apartmentId: apt.id, status: initialStatus(phone), notes: leadNotes(details),
+      userId, apartmentId: apt.id, status: initialStatus(phone), notes: [leadNotes(details), details.outreach?.draft ? `טיוטת פנייה לאישור:\n${details.outreach.draft}` : null].filter(Boolean).join("\n\n") || null,
       contacts: lead.contactName || phone ? { create: { name: lead.contactName ?? "בעל הדירה", phoneE164: phone } } : undefined,
     },
   });

@@ -75,7 +75,9 @@ describe("process 1: the whole run", () => {
     const run = await prisma.ingestionRun.findUniqueOrThrow({ where: { id: r.runId } });
     expect(run.provider).toBe("listings_ai");
     expect(run.outputCount).toBe(1);
-    expect(JSON.parse(run.log!).steps.map((s: { step: string }) => s.step)).toEqual(["received", "extract", "ground", "validate", "dedupe", "store", "score", "alert"]);
+    expect(JSON.parse(run.log!).steps.map((s: { step: string }) => s.step)).toEqual(["received", "extract", "ground", "validate", "dedupe", "store", "score", "outreach", "alert"]);
+    // process 2 runs on the site's own score; without preferences there is none, so it stops
+    expect(JSON.parse(lead.details!).outreach.status).toBe("invalid_score");
   });
 
   it("stops at the duplicate check for the same address and phone", async () => {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { BedDouble, Building2, Check, DoorOpen, ExternalLink, Footprints, Home, MapPin, Phone, PhoneOff, Plus, RotateCcw, Ruler, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import { addLeadAction, dismissLeadAction, geocodePendingAction, restoreLeadAction } from "@/lib/actions";
 import { ListingMap } from "@/components/discover/listing-map";
+import { OutreachNote } from "@/components/crm/outreach-note";
 import { ComingSoon } from "@/components/layout/mode-badge";
 import { Badge, Button, Card, CardBody, CardHeader, Input, Select } from "@/components/ui";
 import { RangeSlider } from "@/components/ui/range-slider";
@@ -61,6 +62,7 @@ function ListingCard({ l, busy, selected, onAdd, onDismiss, onRestore }: { l: Le
           <p className="mt-1 whitespace-pre-wrap break-words text-ink-700">{l.description}</p>
         </details>
       )}
+      <OutreachNote outreach={l.outreach} />
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <p className="ml-auto flex items-baseline gap-1">
           <span className="text-xl font-bold text-forest-800 ltr">{l.monthlyRent != null ? `₪${l.monthlyRent.toLocaleString("he-IL")}` : "—"}</span>

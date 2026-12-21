@@ -1,4 +1,5 @@
 "use client";
+import { OutreachNote } from "@/components/crm/outreach-note";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BedDouble, Ruler, Phone, Plus, X, Inbox, PhoneOff } from "lucide-react";
@@ -55,6 +56,7 @@ export function LeadsInbox({ leads }: { leads: LeadView[] }) {
                   <p className="mt-1 whitespace-pre-wrap break-words text-ink-700">{l.description}</p>
                 </details>
               )}
+              <OutreachNote outreach={l.outreach} />
               <div className="mt-auto flex items-center gap-2 pt-3">
                 <Button size="sm" disabled={pending} onClick={() => run(l.id, () => addLeadAction(l.id))}><Plus size={14} /> {busy === l.id ? "מוסיף…" : "הוסף למעקב"}</Button>
                 <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(l.id, () => dismissLeadAction(l.id))}><X size={14} /> לא רלוונטי</Button>
