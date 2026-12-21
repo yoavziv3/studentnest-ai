@@ -118,7 +118,7 @@ export function phonesInText(text: string): Set<string> {
 }
 
 const has = (text: string, re: RegExp) => re.test(text);
-const NO_BROKER = /(?:ללא|בלי|אין|לא\s+דרך)\s*(?:דמי\s*)?תיווך/;
+const NO_BROKER = /(?:ללא|בלי|אין|לא\s+דרך|לא\s+באמצעות|לא\s+דרך\s+ה?)\s*(?:דמי\s*)?(?:תיווך|מתווך|מתווכים)/;
 const KEYWORDS = {
   furnished: /מרוהט|ריהוט|רהיטים|מרוהטת|ללא\s*ריהוט/,
   pets_allowed: /בעלי\s*חיים|בע"ח|בע״ח|חיות|כלב|חתול/,
@@ -151,7 +151,7 @@ export function groundExtraction(m: ModelListing, text: string, sourceUrl: strin
   }
 
   if (x.brokerage_fee === false && !has(text, NO_BROKER)) drop("brokerage_fee", "המודעה לא אומרת ״ללא תיווך״");
-  else if (x.brokerage_fee === true && (!/תיווך/.test(text) || has(text, NO_BROKER))) drop("brokerage_fee", "המודעה לא מציינת דמי תיווך");
+  else if (x.brokerage_fee === true && (!/תיווך|מתווך/.test(text) || has(text, NO_BROKER))) drop("brokerage_fee", "המודעה לא מציינת דמי תיווך");
   for (const f of ["furnished", "pets_allowed", "shelter_available"] as const) {
     if (x[f] != null && !has(text, KEYWORDS[f])) drop(f, "המודעה לא מתייחסת לנושא");
   }

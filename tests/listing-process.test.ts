@@ -54,6 +54,9 @@ describe("process 1: checks after the model", () => {
   it("does not accept 'no brokerage' unless the listing says so", () => {
     const { listing } = groundExtraction(base, TEXT.replace("ללא תיווך", ""), null);
     expect(listing.brokerage_fee).toBeNull();
+    for (const phrase of ["לא דרך מתווך", "בלי תיווך", "ללא דמי תיווך"]) {
+      expect(groundExtraction(base, TEXT.replace("ללא תיווך", phrase), null).listing.brokerage_fee).toBe(false);
+    }
   });
   it("requires address, rent, rooms, description and phone", () => {
     expect(missingRequired({ address: "x", monthly_rent: 0, rooms: 2, description: "d", contact_phone: null })).toEqual(["שכר דירה", "טלפון"]);
