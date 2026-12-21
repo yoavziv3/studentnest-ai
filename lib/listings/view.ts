@@ -32,12 +32,16 @@ export interface LeadView {
   tags: string[];
   description: string | null;
   createdAt: string;
+  /** 0–100 from the student's preferences (computed in code); null until preferences are saved. */
+  matchScore: number | null;
+  matchDetail: { budget: number; rooms: number; distance: number } | null;
 }
 
 interface LeadRow {
   id: string; state: string; candidateId: string | null; source: string | null; sourceUrl: string | null; address: string; city: string | null;
   monthlyRent: number | null; roomCount: number | null; sqm: number | null; furnished: boolean | null; contactName: string | null;
   contactPhone: string | null; details: string | null; description: string | null; createdAt: Date; lat?: number | null; lng?: number | null; geoStatus?: string | null;
+  matchScore?: number | null; matchDetail?: string | null;
 }
 
 export function toLeadView(l: LeadRow): LeadView {
@@ -60,6 +64,7 @@ export function toLeadView(l: LeadRow): LeadView {
     lat: l.lat ?? null, lng: l.lng ?? null, distanceKm: l.lat != null && l.lng != null ? kmFromUniversity({ lat: l.lat, lng: l.lng }) : null,
     contactName: l.contactName, contactPhone: l.contactPhone, phoneRecognized: Boolean(normalizePhone(l.contactPhone)),
     tags, description: l.description, createdAt: l.createdAt.toISOString(),
+    matchScore: l.matchScore ?? null, matchDetail: l.matchDetail ? JSON.parse(l.matchDetail) : null,
   };
 }
 
@@ -80,7 +85,7 @@ export interface LeadFilter {
   shelter: boolean;
   noBrokerage: boolean;
   showDismissed: boolean;
-  sort: "newest" | "priceAsc" | "priceDesc";
+  sort: "newest" | "priceAsc" | "priceDesc" | "match";
 }
 
 export const EMPTY_FILTER: LeadFilter = { query: "", minRent: null, maxRent: null, minRooms: null, maxRooms: null, maxDistanceKm: null, includeUnknownDistance: true, furnished: false, petsAllowed: false, shelter: false, noBrokerage: false, showDismissed: false, sort: "newest" };
@@ -112,6 +117,7 @@ export function filterLeads(leads: LeadView[], f: LeadFilter): LeadView[] {
   const price = (l: LeadView, missing: number) => l.monthlyRent ?? missing;
   if (f.sort === "priceAsc") out.sort((a, b) => price(a, Infinity) - price(b, Infinity));
   else if (f.sort === "priceDesc") out.sort((a, b) => price(b, -Infinity) - price(a, -Infinity));
+  else if (f.sort === "match") out.sort((a, b) => (b.matchScore ?? -1) - (a.matchScore ?? -1) || b.createdAt.localeCompare(a.createdAt));
   else out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return out;
 }

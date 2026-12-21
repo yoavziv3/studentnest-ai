@@ -339,3 +339,29 @@ export async function syncListingsSheetAction() {
   for (const p of ["/settings", "/apartments", "/discover"]) revalidatePath(p);
   return r;
 }
+
+/** Process 1 from the search page: the student pastes a listing and the site runs the whole process. */
+export async function processListingTextAction(input: { text: string; source?: string; sourceUrl?: string }) {
+  const user = await requireUser();
+  const url = input.sourceUrl?.trim();
+  if (url && !z.string().url().safeParse(url).success) return { status: "error" as const, error: "הקישור למודעה אינו תקין", runId: null };
+  const { processListingText } = await import("@/lib/listings/process");
+  const r = await processListingText(user.id, { text: input.text, source: input.source || "הודבקה באתר", sourceUrl: url || null }, { trigger: "manual" });
+  for (const p of ["/discover", "/apartments"]) revalidatePath(p);
+  revalidatePath("/", "layout");
+  return r;
+}
+
+/** Process 1: what the student is looking for. Saving scores every listing again. */
+export async function savePreferencesAction(input: Record<string, unknown>) {
+  const user = await requireUser();
+  const { PreferenceSchema } = await import("@/lib/listings/match");
+  const p = PreferenceSchema.safeParse(input);
+  if (!p.success) return { error: "ערך לא תקין: " + p.error.issues.map((i) => i.path.join(".")).join(", ") };
+  const data = { ...p.data, alertEmail: p.data.alertEmail ?? null };
+  await prisma.searchPreference.upsert({ where: { userId: user.id }, update: data, create: { userId: user.id, ...data } });
+  const { rescoreAll } = await import("@/lib/listings/score");
+  const n = await rescoreAll(user.id);
+  revalidatePath("/discover");
+  return { ok: true, rescored: n };
+}

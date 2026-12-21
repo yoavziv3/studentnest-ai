@@ -5,6 +5,7 @@ import { normalizePhone } from "@/lib/crm/phone";
 import { initialStatus } from "@/lib/crm/status";
 import { coerceExtraction } from "@/lib/integrations/push";
 import { geocodeAddress } from "@/lib/geo/geocode";
+import { alertIfMatch, getPreferences, scoreLead, type AlertResult } from "@/lib/listings/score";
 
 /**
  * Output contract of the apartment-discovery process (Make scenario "POC BGU YMM", data structure
@@ -61,11 +62,11 @@ export function leadDedupeKey(x: Pick<ListingExtraction, "source_url" | "address
 const positiveInt = (n: number | null | undefined) => (typeof n === "number" && n > 0 ? Math.round(n) : null);
 
 export type IntakeResult =
-  | { ok: true; leadId: string; created: boolean; state: string }
+  | { ok: true; leadId: string; created: boolean; state: string; score?: number | null; alert?: AlertResult | null }
   | { ok: false; issues: { path: string; message: string }[] };
 
 /** Validate one delivered listing and store it as a lead. Re-delivery of the same listing changes nothing. */
-export async function intakeListing(userId: string, listing: unknown, opts: { geocode?: boolean } = {}): Promise<IntakeResult> {
+export async function intakeListing(userId: string, listing: unknown, opts: { geocode?: boolean; alert?: boolean; fetchImpl?: typeof fetch } = {}): Promise<IntakeResult> {
   const parsed = ListingExtractionSchema.safeParse(coerceExtraction(listing));
   if (!parsed.success) return { ok: false, issues: parsed.error.issues.slice(0, 8).map((i) => ({ path: i.path.join("."), message: i.message })) };
   const x = parsed.data;
@@ -99,7 +100,9 @@ export async function intakeListing(userId: string, listing: unknown, opts: { ge
     },
   });
   if (opts.geocode !== false) await geocodeLead(lead.id); // the sheet sync leaves positions to the map page's backfill
-  return { ok: true, leadId: lead.id, created: true, state: lead.state };
+  const match = await scoreLead(lead, await getPreferences(userId));
+  const alert = opts.alert ? await alertIfMatch(userId, lead.id, { fetchImpl: opts.fetchImpl }) : null;
+  return { ok: true, leadId: lead.id, created: true, state: lead.state, score: match?.score ?? null, alert };
 }
 
 /** Look up a lead's position once. "error" (service unreachable) is left for a later retry; "not_found" is final. */

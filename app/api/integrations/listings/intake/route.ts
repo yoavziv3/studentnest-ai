@@ -17,8 +17,8 @@ export async function POST(req: Request) {
 
   const body = ListingIntakeSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) return NextResponse.json({ error: "validation", issues: [{ path: "listing", message: "expected {\"listing\": …}" }] }, { status: 422 });
-  const r = await intakeListing(conn.userId, body.data.listing);
+  const r = await intakeListing(conn.userId, body.data.listing, { alert: true });
   if (!r.ok) return NextResponse.json({ error: "validation", issues: r.issues }, { status: 422 });
   await prisma.connection.update({ where: { id: conn.id }, data: { state: "connected", lastError: null, health: JSON.stringify({ ok: true, state: "connected", lastReportAt: new Date().toISOString() }) } });
-  return NextResponse.json({ ok: true, lead_id: r.leadId, created: r.created, state: r.state });
+  return NextResponse.json({ ok: true, lead_id: r.leadId, created: r.created, state: r.state, match_score: r.score ?? null });
 }

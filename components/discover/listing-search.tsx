@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BedDouble, Building2, Check, DoorOpen, ExternalLink, Footprints, Home, MapPin, Phone, PhoneOff, Plus, RotateCcw, Ruler, Search, SlidersHorizontal, Sparkles, Users, X } from "lucide-react";
+import { BedDouble, Building2, Check, DoorOpen, ExternalLink, Footprints, Home, MapPin, Phone, PhoneOff, Plus, RotateCcw, Ruler, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import { addLeadAction, dismissLeadAction, geocodePendingAction, restoreLeadAction } from "@/lib/actions";
 import { ListingMap } from "@/components/discover/listing-map";
 import { ComingSoon } from "@/components/layout/mode-badge";
@@ -38,6 +38,7 @@ function ListingCard({ l, busy, selected, onAdd, onDismiss, onRestore }: { l: Le
         {l.source && <Badge tone="neutral">{l.source}</Badge>}
         {l.state === "added" && <Badge tone="green"><Check size={12} /> במעקב</Badge>}
         {l.state === "dismissed" && <Badge tone="neutral">סומנה כלא רלוונטית</Badge>}
+        {l.matchScore != null && <Badge tone={l.matchScore >= 80 ? "green" : "neutral"}><span title={l.matchDetail ? `תקציב ${l.matchDetail.budget} · חדרים ${l.matchDetail.rooms} · מרחק ${l.matchDetail.distance}` : undefined}>התאמה <span className="ltr">{l.matchScore}</span>/100</span></Badge>}
         <span className="mr-auto text-[11px] text-ink-500">{relativeHe(l.createdAt)}</span>
       </div>
       <h3 className="mt-2 break-words text-base font-semibold text-ink-900">{l.address}</h3>
@@ -178,14 +179,14 @@ export function ListingSearch({ leads }: { leads: LeadView[] }) {
             <option value="newest">מיון: החדשות קודם</option>
             <option value="priceAsc">מיון: מחיר, מהזול</option>
             <option value="priceDesc">מיון: מחיר, מהיקר</option>
+            <option value="match">מיון: ציון התאמה</option>
           </Select>
         </div>
-        <p className="flex items-center gap-2 px-1 text-xs text-ink-500"><Sparkles size={13} className="text-forest-600" /> מיון לפי ציון התאמה אישי (AI) <ComingSoon /></p>
         {error && <p className="rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         {leads.length === 0 ? (
           <div className="card p-6 text-sm text-ink-700">
             <p className="font-semibold text-ink-900">המאגר ריק כרגע</p>
-            <p className="mt-1">מודעות יופיעו כאן כשתרחיש איתור הדירות ישלח אותן לאתר. החיבור מוגדר ב<Link prefetch={false} href="/settings" className="text-forest-700 underline">הגדרות</Link>, בכרטיס ״איתור דירות (תהליך 1)״.</p>
+            <p className="mt-1">הדביקו מודעה בתיבה ״הוספת מודעה מטקסט״ שלמעלה, או חברו את תרחיש איתור הדירות. החיבור מוגדר ב<Link prefetch={false} href="/settings" className="text-forest-700 underline">הגדרות</Link>, בכרטיס ״איתור דירות (תהליך 1)״.</p>
           </div>
         ) : shown.length === 0 ? (
           <div className="card p-6 text-sm text-ink-700">
