@@ -4,21 +4,26 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 
 /**
  * Prisma client factory.
- * - Cloudflare Workers: D1 binding `DB` via @prisma/adapter-d1 (one client per request env).
+ * - Cloudflare Workers: D1 binding `DB` via @prisma/adapter-d1, one client per request.
+ *   A client shared between requests breaks under simultaneous requests: Prisma batches
+ *   their queries together, and the Workers runtime cancels a request that waits on a
+ *   promise created by another one ("code had hung", HTTP 500).
  * - Node (dev, tests, scripts): local SQLite via DATABASE_URL.
  */
 type D1Like = ConstructorParameters<typeof PrismaD1>[0];
+/** Keyed by the per-request context object that OpenNext creates for each request. */
 const d1Clients = new WeakMap<object, PrismaClient>();
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 function resolveClient(): PrismaClient {
   try {
-    const { env } = getCloudflareContext() as { env: { DB?: D1Like } };
-    if (env?.DB) {
-      let c = d1Clients.get(env.DB as object);
+    const requestContext = getCloudflareContext() as unknown as { env: { DB?: D1Like } };
+    const db = requestContext.env?.DB;
+    if (db) {
+      let c = d1Clients.get(requestContext);
       if (!c) {
-        c = new PrismaClient({ adapter: new PrismaD1(env.DB) });
-        d1Clients.set(env.DB as object, c);
+        c = new PrismaClient({ adapter: new PrismaD1(db) });
+        d1Clients.set(requestContext, c);
       }
       return c;
     }
