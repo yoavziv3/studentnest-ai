@@ -27,9 +27,14 @@ export const OUTREACH_STAGE_HE: Record<StoppedStatus, string> = {
 
 export type OutreachLead = LeadView & { outreach: NonNullable<LeadView["outreach"]> };
 
+/** The text the student will send: their own wording when they edited the draft. */
+export const draftText = (o: Pick<NonNullable<LeadView["outreach"]>, "draft" | "edited">): string => o.edited ?? o.draft ?? "";
+
 export interface OutreachGroups {
-  /** A draft is ready and the listing was not dismissed; listings not yet tracked come first. */
+  /** A draft is ready, not sent yet, and the listing was not dismissed; listings not yet tracked come first. */
   drafts: OutreachLead[];
+  /** The student marked the message as sent; latest first. */
+  sent: OutreachLead[];
   /** The code stopped the listing for a reason the student should look at. */
   held: OutreachLead[];
   /** Scored under the threshold: no draft is expected. */
@@ -39,12 +44,14 @@ export interface OutreachGroups {
 export function groupOutreach(leads: LeadView[]): OutreachGroups {
   const withOutreach = leads.filter((l): l is OutreachLead => l.outreach != null && l.state !== "dismissed");
   const newest = (a: OutreachLead, b: OutreachLead) => b.outreach.at.localeCompare(a.outreach.at);
-  const drafts = withOutreach.filter((l) => l.outreach.status === "draft_saved" && Boolean(l.outreach.draft));
+  const ready = withOutreach.filter((l) => l.outreach.status === "draft_saved" && Boolean(l.outreach.draft));
+  const sent = ready.filter((l) => l.outreach.sentAt).sort((a, b) => b.outreach.sentAt!.localeCompare(a.outreach.sentAt!));
+  const drafts = ready.filter((l) => !l.outreach.sentAt);
   drafts.sort((a, b) => Number(a.state === "added") - Number(b.state === "added") || newest(a, b));
   const below = withOutreach.filter((l) => l.outreach.status === "below_threshold").sort(newest);
   // a "draft_saved" record without text is a broken record, so it is shown with the stopped ones
-  const held = withOutreach.filter((l) => !drafts.includes(l) && !below.includes(l)).sort(newest);
-  return { drafts, held, below };
+  const held = withOutreach.filter((l) => !ready.includes(l) && !below.includes(l)).sort(newest);
+  return { drafts, sent, held, below };
 }
 
 /** Opens a WhatsApp chat with the draft typed in; the student still presses send. Null without a valid phone. */

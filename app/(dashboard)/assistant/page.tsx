@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { CircleSlash, ClipboardCheck, ListChecks, MessageSquareText, ShieldAlert, Sparkles } from "lucide-react";
+import { CheckCheck, CircleSlash, ClipboardCheck, ListChecks, MessageSquareText, ShieldAlert, Sparkles } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { ActiveBanner, PageHeader, StatCard } from "@/components/layout/page-header";
 import { DraftList } from "@/components/assistant/draft-list";
 import { Badge, Card, CardBody, CardHeader, EmptyState } from "@/components/ui";
 import { normalizePhone } from "@/lib/crm/phone";
-import { groupOutreach, OUTREACH_REASON_HE, OUTREACH_STAGE_HE, whatsappLink, type OutreachLead } from "@/lib/listings/outreach-view";
+import { groupOutreach, OUTREACH_REASON_HE, OUTREACH_STAGE_HE, type OutreachLead } from "@/lib/listings/outreach-view";
 import { toLeadView } from "@/lib/listings/view";
 import { relativeHe } from "@/lib/utils";
 
@@ -19,7 +19,7 @@ const STEPS: { title: string; body: string; by: "קוד" | "AI" | "אתם" }[] =
   { by: "AI", title: "בחירת שאלות", body: "המודל בוחר עד שלוש שאלות מתוך רשימה סגורה, ורק על פרטים שחסרים במודעה. הוא לא כותב את ההודעה." },
   { by: "קוד", title: "בדיקת התשובה", body: "הקוד בודק את מבנה התשובה, שהשאלות מותרות ושאין כפילויות, ובודק שוב את הכתובת. תשובה לא תקינה נדחית." },
   { by: "קוד", title: "ניסוח הטיוטה", body: "הטיוטה נבנית מניסוחים קבועים של השאלות שנבחרו, כך שלא נכנס אליה טקסט חופשי של המודל." },
-  { by: "אתם", title: "שליחה", body: "אתם מעתיקים את הטיוטה או פותחים אותה בוואטסאפ, ושולחים בעצמכם. האתר אינו שולח הודעות." },
+  { by: "אתם", title: "שליחה", body: "אתם עורכים את הנוסח אם צריך, שולחים בעצמכם ומסמנים כאן שהפנייה נשלחה. האתר אינו שולח הודעות." },
 ];
 
 function StoppedRow({ l }: { l: OutreachLead }) {
@@ -45,10 +45,9 @@ function StoppedRow({ l }: { l: OutreachLead }) {
 export default async function Page() {
   const user = await requireUser();
   const rows = await prisma.listingLead.findMany({ where: { userId: user.id, details: { contains: '"outreach"' } }, orderBy: { createdAt: "desc" }, take: 300 });
-  const { drafts, held, below } = groupOutreach(rows.map(toLeadView));
-  const waiting = drafts.filter((l) => l.state === "new").length;
-  const items = drafts.map((lead) => ({ lead, whatsapp: whatsappLink(normalizePhone(lead.contactPhone), lead.outreach.draft ?? "") }));
-  const nothing = drafts.length + held.length + below.length === 0;
+  const { drafts, sent, held, below } = groupOutreach(rows.map(toLeadView));
+  const toItems = (leads: OutreachLead[]) => leads.map((lead) => ({ lead, phone: normalizePhone(lead.contactPhone) }));
+  const nothing = drafts.length + sent.length + held.length + below.length === 0;
 
   return (
     <div className="space-y-6">
@@ -56,8 +55,9 @@ export default async function Page() {
 
       <ActiveBanner text="לכל מודעה חדשה עם ציון התאמה 80 ומעלה מוכנה כאן טיוטת פנייה ראשונה. האתר אינו שולח הודעות: אתם שולחים בעצמכם. המשך השיחה עם בעל הדירה מנוהל בכרטיס הדירה, בעמוד ״הדירות שלי״." />
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="טיוטות שממתינות לשליחה" value={waiting} hint={drafts.length > waiting ? `ועוד ${drafts.length - waiting} לדירות שכבר במעקב` : "לדירות שעוד לא במעקב"} icon={<MessageSquareText size={22} />} />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="טיוטות שממתינות לשליחה" value={drafts.length} hint={drafts.length ? "קוראים, עורכים ושולחים" : "אין טיוטה שממתינה"} icon={<MessageSquareText size={22} />} tone="green" />
+        <StatCard label="סומנו כנשלחו" value={sent.length} hint="הדירות האלה כבר במעקב" icon={<CheckCheck size={22} />} tone="violet" />
         <StatCard label="נעצרו לבדיקה שלכם" value={held.length} hint="הקוד לא אישר טיוטה" icon={<ShieldAlert size={22} />} tone="amber" />
         <StatCard label="מתחת לסף הציון" value={below.length} hint="ציון נמוך מ-80, בלי טיוטה" icon={<CircleSlash size={22} />} tone="blue" />
       </div>
@@ -72,9 +72,16 @@ export default async function Page() {
           <Card className="fade-up">
             <CardHeader icon={<ClipboardCheck size={20} />} title={<span className="flex items-center gap-2">טיוטות פנייה <Badge tone="dark">{drafts.length}</Badge></span>} subtitle="קוראים, מעתיקים או פותחים בוואטסאפ, ושולחים. אפשר לשנות את הנוסח לפני השליחה." />
             <CardBody>
-              {drafts.length > 0 ? <DraftList items={items} /> : <p className="text-sm text-ink-700">אין כרגע טיוטה מוכנה. המודעות שהגיעו נעצרו באחת הבדיקות שלמטה.</p>}
+              {drafts.length > 0 ? <DraftList items={toItems(drafts)} /> : <p className="text-sm text-ink-700">{sent.length > 0 ? "אין טיוטה שממתינה: כל הטיוטות שהוכנו סומנו כנשלחו." : "אין כרגע טיוטה מוכנה. המודעות שהגיעו נעצרו באחת הבדיקות שלמטה."}</p>}
             </CardBody>
           </Card>
+
+          {sent.length > 0 && (
+            <Card className="fade-up">
+              <CardHeader icon={<CheckCheck size={20} />} title={<span className="flex items-center gap-2">פניות שנשלחו <Badge tone="blue">{sent.length}</Badge></span>} subtitle="פניות שסימנתם כנשלחו. ההמשך מתנהל בכרטיס הדירה, בעמוד הדירות שלי." />
+              <CardBody><DraftList items={toItems(sent)} /></CardBody>
+            </Card>
+          )}
 
           {held.length > 0 && (
             <Card className="fade-up">

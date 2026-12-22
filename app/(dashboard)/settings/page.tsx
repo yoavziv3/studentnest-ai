@@ -116,7 +116,7 @@ export default async function SettingsPage() {
       </Card>
 
       <Card id="account" className="fade-up">
-        <CardHeader icon={<KeyRound size={20} />} title="החשבון שלי" subtitle="סיסמת הכניסה לאתר" />
+        <CardHeader icon={<KeyRound size={20} />} title="החשבון שלי" subtitle="כתובת המייל וסיסמת הכניסה לאתר" />
         <CardBody><AccountPanel email={user.email} passwordMin={PASSWORD_MIN} /></CardBody>
       </Card>
 

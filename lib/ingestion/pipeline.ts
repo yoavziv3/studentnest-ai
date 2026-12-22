@@ -10,7 +10,8 @@ import { providerForConnection, type IMessageProvider, type ProviderMessage } fr
 import { coerceExtraction } from "@/lib/integrations/push";
 
 export interface IngestionSummary {
-  runId: string;
+  /** Null when an agent report carried nothing and was not recorded as a run. */
+  runId: string | null;
   provider: string;
   mode: "live" | "mock";
   inputCount: number;
@@ -86,12 +87,18 @@ export async function runIngestion(opts: {
     }
     provider = r.provider;
   }
-  const run = await prisma.ingestionRun.create({ data: { userId: opts.userId, provider: conn.provider, trigger: opts.trigger, mode: provider.mode === "live" ? "live" : "mock" } });
+  const openRun = () => prisma.ingestionRun.create({ data: { userId: opts.userId, provider: conn.provider, trigger: opts.trigger, mode: provider.mode === "live" ? "live" : "mock", startedAt: new Date(t0) } });
+  // An agent reports on a timer, and most of its reports carry nothing new. Such a report still refreshes
+  // the connection (health, last sync) below, but it gets a run record only once there is something to record:
+  // thousands of empty rows pushed every real run out of the log on the Settings page.
+  let run = opts.trigger === "push" ? null : await openRun();
   push("start", `provider=${conn.provider} mode=${provider.mode} trigger=${opts.trigger} allowlisted=${conn.allowlist.length}`);
 
   const allowedIds = conn.allowlist.map((a) => a.externalChatId);
   const fetched = await provider.fetchNew({ since: opts.ignoreCursor ? null : decodeCursor(conn.lastSyncCursor), allowedChatIds: allowedIds });
   push("fetch", `received ${fetched.messages.length} messages; health=${fetched.health.state}${fetched.health.note ? ` (${fetched.health.note})` : ""}`);
+  const idleLogLength = log.length;
+  if (!run && fetched.messages.length > 0) run = await openRun();
 
   const failures: { externalId: string; error: string }[] = [];
   let outputCount = 0;
@@ -140,7 +147,7 @@ export async function runIngestion(opts: {
       }
       // 3. Persist message
       const stored = await prisma.message.create({
-        data: { conversationId: convo.id, userId: opts.userId, provider: conn.provider, externalId: m.externalId, direction: m.direction, senderLabel: m.senderLabel, body: m.subject ? `${m.subject}\n\n${m.body}` : m.body, sentAt: new Date(m.sentAt), ingestionRunId: run.id },
+        data: { conversationId: convo.id, userId: opts.userId, provider: conn.provider, externalId: m.externalId, direction: m.direction, senderLabel: m.senderLabel, body: m.subject ? `${m.subject}\n\n${m.body}` : m.body, sentAt: new Date(m.sentAt), ingestionRunId: run?.id },
       });
       if (convo.candidateId) await logAudit(convo.candidateId, "system", "message", `${m.direction === "inbound" ? "התקבלה" : "נשלחה"} הודעה (${source}) מ-${m.senderLabel}`, { messageId: stored.id, externalId: m.externalId });
       const author: "student" | "landlord" = m.direction === "inbound" ? "landlord" : "student";
@@ -225,12 +232,16 @@ export async function runIngestion(opts: {
     where: { id: conn.id },
     data: { lastSyncCursor: encodeCursor(fetched.nextCursor) ?? conn.lastSyncCursor, lastSyncedAt: new Date(), state: healthState, lastError: fetched.health.ok ? null : fetched.health.note ?? fetched.health.state, health: JSON.stringify(fetched.health) },
   });
-  await prisma.ingestionRun.update({
-    where: { id: run.id },
-    data: { endedAt: new Date(), inputCount: fetched.messages.length, outputCount, skippedCount: skipped, failures: JSON.stringify(failures), latencyMs, log: JSON.stringify(log) },
-  });
+  // an empty report is recorded after all when it shows a problem or when a rule acted on it (a status moved on a timer)
+  if (!run && (!fetched.health.ok || log.length > idleLogLength)) run = await openRun();
+  if (run) {
+    await prisma.ingestionRun.update({
+      where: { id: run.id },
+      data: { endedAt: new Date(), inputCount: fetched.messages.length, outputCount, skippedCount: skipped, failures: JSON.stringify(failures), latencyMs, log: JSON.stringify(log) },
+    });
+  }
   push("end", `output=${outputCount} skipped=${skipped} failures=${failures.length} latency=${latencyMs}ms`);
-  return { runId: run.id, provider: conn.provider, mode: provider.mode === "live" ? "live" : "mock", inputCount: fetched.messages.length, outputCount, skippedCount: skipped, failures, latencyMs, health: fetched.health, log };
+  return { runId: run?.id ?? null, provider: conn.provider, mode: provider.mode === "live" ? "live" : "mock", inputCount: fetched.messages.length, outputCount, skippedCount: skipped, failures, latencyMs, health: fetched.health, log };
 }
 
 const VIEWING_INTENTS: Extraction["detected_intent"][] = ["VIEWING_PROPOSAL", "VIEWING_CONFIRMATION", "VIEWING_CANCELLED"];

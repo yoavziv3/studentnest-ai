@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { ClipboardPaste, Search } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { PageHeader, ActiveBanner } from "@/components/layout/page-header";
@@ -7,6 +7,7 @@ import { toLeadView } from "@/lib/listings/view";
 import { syncSheet } from "@/lib/listings/sheet-sync";
 import { getPreferences } from "@/lib/listings/score";
 import { ListingTextIntake } from "@/components/discover/listing-process";
+import { MobileFold } from "@/components/layout/mobile-fold";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export default async function Page() {
 
       <ActiveBanner text="מודעה בטקסט חופשי (מודבקת כאן או נשלחת ב-webhook) עוברת חילוץ AI, בדיקה בקוד מול הטקסט, בדיקת שדות חובה וכפילויות, ציון התאמה לפי ההעדפות והתראה. סינון לפי סוג נכס עדיין אינו זמין." />
 
-      <ListingTextIntake />
+      <MobileFold label="הוספת מודעה מטקסט" icon={<ClipboardPaste size={18} />}><ListingTextIntake /></MobileFold>
 
       <div className="grid gap-5 lg:grid-cols-12">
         <ListingSearch leads={leads} prefs={prefs} emailEnabled={Boolean(process.env.RESEND_API_KEY)} />

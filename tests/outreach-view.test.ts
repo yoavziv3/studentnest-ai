@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupOutreach, whatsappLink, OUTREACH_REASON_HE, OUTREACH_STAGE_HE } from "@/lib/listings/outreach-view";
+import { draftText, groupOutreach, whatsappLink, OUTREACH_REASON_HE, OUTREACH_STAGE_HE } from "@/lib/listings/outreach-view";
 import type { LeadView } from "@/lib/listings/view";
 import type { Outreach, Status } from "@/lib/listings/outreach-rules";
 
@@ -23,6 +23,19 @@ describe("groupOutreach", () => {
     expect(g.drafts.map((l) => l.id)).toEqual(["a"]);
     expect(g.held.map((l) => l.id)).toEqual(["d", "b"]);
     expect(g.below.map((l) => l.id)).toEqual(["c"]);
+  });
+
+  it("moves drafts marked as sent to their own group, latest sent first, and shows the student's wording", () => {
+    const g = groupOutreach([
+      lead("waiting", o("draft_saved", "2026-12-05T10:00:00Z", { draft: "x" })),
+      lead("sent-early", o("draft_saved", "2026-12-06T10:00:00Z", { draft: "x", sentAt: "2026-12-07T08:00:00Z" }), "added"),
+      lead("sent-late", o("draft_saved", "2026-12-01T10:00:00Z", { draft: "x", edited: "y", sentAt: "2026-12-08T08:00:00Z" }), "added"),
+    ]);
+    expect(g.drafts.map((l) => l.id)).toEqual(["waiting"]);
+    expect(g.sent.map((l) => l.id)).toEqual(["sent-late", "sent-early"]);
+    expect(g.held).toHaveLength(0);
+    expect(draftText(g.sent[0].outreach)).toBe("y");
+    expect(draftText(g.sent[1].outreach)).toBe("x");
   });
 
   it("leaves out dismissed listings", () => {

@@ -6,6 +6,7 @@ import { AlertTriangle, BedDouble, Bell, Building2, Check, DoorOpen, ExternalLin
 import { addLeadAction, dismissLeadAction, geocodePendingAction, restoreLeadAction, savePreferencesAction } from "@/lib/actions";
 import { ListingMap } from "@/components/discover/listing-map";
 import { OutreachNote } from "@/components/crm/outreach-note";
+import { MobileFold } from "@/components/layout/mobile-fold";
 import { ComingSoon } from "@/components/layout/mode-badge";
 import { Badge, Button, Card, CardBody, CardHeader, Input, Select } from "@/components/ui";
 import { RangeSlider } from "@/components/ui/range-slider";
@@ -147,7 +148,7 @@ export function ListingSearch({ leads, prefs, emailEnabled }: { leads: LeadView[
 
   return (
     <>
-      <aside className="lg:col-span-3">
+      <MobileFold label="מה אני מחפש" icon={<SlidersHorizontal size={18} />} className="lg:col-span-3">
         <Card className="fade-up">
           <CardHeader title="מה אני מחפש" icon={<SlidersHorizontal size={20} />} action={active ? <Button size="sm" variant="ghost" onClick={() => setF(EMPTY_FILTER)}>איפוס</Button> : undefined} />
           <CardBody className="space-y-6">
@@ -221,7 +222,7 @@ export function ListingSearch({ leads, prefs, emailEnabled }: { leads: LeadView[
             </p>
           </CardBody>
         </Card>
-      </aside>
+      </MobileFold>
 
       <section className="space-y-3 lg:col-span-4">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">

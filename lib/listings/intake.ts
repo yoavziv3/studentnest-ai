@@ -192,7 +192,7 @@ export async function addLeadToPipeline(userId: string, leadId: string): Promise
   });
   const cand = await prisma.candidate.create({
     data: {
-      userId, apartmentId: apt.id, status: initialStatus(phone), notes: [leadNotes(details), details.outreach?.draft ? `טיוטת פנייה לאישור:\n${details.outreach.draft}` : null].filter(Boolean).join("\n\n") || null,
+      userId, apartmentId: apt.id, status: initialStatus(phone), notes: [leadNotes(details), details.outreach?.draft ? `טיוטת פנייה לאישור:\n${details.outreach.edited ?? details.outreach.draft}` : null].filter(Boolean).join("\n\n") || null,
       contacts: lead.contactName || phone ? { create: { name: lead.contactName ?? "בעל הדירה", phoneE164: phone } } : undefined,
     },
   });

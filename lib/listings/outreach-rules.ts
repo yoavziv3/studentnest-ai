@@ -15,6 +15,10 @@ export interface Outreach {
   at: string;
   score: number | null;
   draft?: string;
+  /** The student's own wording, written on the assistant page. `draft` stays as the process produced it. */
+  edited?: string;
+  /** When the student marked the message as sent. The site itself never sends. */
+  sentAt?: string;
 }
 export type PickQuestions = (description: string, allowed: QuestionKey[]) => Promise<unknown>;
 

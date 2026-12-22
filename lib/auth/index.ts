@@ -8,6 +8,8 @@ const SESSION_DAYS = 30;
 
 export async function createSession(userId: string) {
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400_000);
+  // sign-in is the only moment sessions are written, so it is also where the expired ones are cleared out
+  await prisma.session.deleteMany({ where: { expiresAt: { lt: new Date() } } });
   const s = await prisma.session.create({ data: { userId, expiresAt } });
   const jar = await cookies();
   jar.set(COOKIE, s.id, { httpOnly: true, sameSite: "lax", path: "/", expires: expiresAt, secure: process.env.NODE_ENV === "production" });

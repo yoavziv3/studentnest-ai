@@ -5,6 +5,7 @@ freshTestDb();
 const { prisma } = await import("@/lib/db");
 const { hashPassword, verifyPassword } = await import("@/lib/auth");
 const { registrationCodeMatches, registrationMode } = await import("@/lib/auth/limits");
+const { changeEmail } = await import("@/lib/auth/account");
 const { linkReasonHe, providerLabelHe } = await import("@/lib/ingestion/labels");
 const { processListingText, LISTINGS_PER_DAY } = await import("@/lib/listings/process");
 
@@ -73,5 +74,22 @@ describe("Hebrew wording for technical values", () => {
   it("names providers in Hebrew and leaves an unknown one as is", () => {
     expect(providerLabelHe("mac_whatsapp")).toBe("וואטסאפ דרך סוכן במק");
     expect(providerLabelHe("something_new")).toBe("something_new");
+  });
+});
+
+describe("changing the account's e-mail", () => {
+  it("needs the password, a valid address and one that no other account uses", async () => {
+    const a = await prisma.user.create({ data: { email: "first@example.com", name: "א", passwordHash: await hashPassword("first-password") } });
+    await prisma.user.create({ data: { email: "taken@example.com", name: "ב", passwordHash: await hashPassword("second-password") } });
+    expect(await changeEmail(a.id, { password: "wrong-password", email: "new@example.com" })).toEqual({ error: "הסיסמה אינה נכונה" });
+    expect(await changeEmail(a.id, { password: "first-password", email: "not-an-address" })).toHaveProperty("error");
+    expect(await changeEmail(a.id, { password: "first-password", email: "TAKEN@example.com" })).toEqual({ error: "הכתובת הזאת כבר רשומה לחשבון אחר" });
+    expect(await changeEmail(a.id, { password: "first-password", email: "first@example.com" })).toHaveProperty("error");
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: a.id } })).email).toBe("first@example.com");
+
+    expect(await changeEmail(a.id, { password: "first-password", email: "  New@Example.com " })).toEqual({ ok: true, email: "new@example.com" });
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: a.id } });
+    expect(after.email).toBe("new@example.com");
+    expect(await verifyPassword("first-password", after.passwordHash)).toBe(true); // the password is untouched
   });
 });

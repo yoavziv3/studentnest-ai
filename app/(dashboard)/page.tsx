@@ -35,6 +35,8 @@ export default async function OverviewPage() {
     prisma.listingLead.findMany({ where: { userId: user.id, state: "new" }, orderBy: { createdAt: "desc" }, take: 300 }),
     getPreferences(user.id),
   ]);
+  // an agent report with nothing new leaves no run record, so the connections' own clocks count too
+  const lastSync = Math.max(0, lastRun?.startedAt.getTime() ?? 0, ...connections.map((c) => c.lastSyncedAt?.getTime() ?? 0));
   // What processes 1 and 2 left for the student: new listings, the ones that fit, and drafts not sent yet.
   const newLeads = newLeadRows.map(toLeadView);
   const threshold = prefs?.alertThreshold ?? 80;
@@ -55,7 +57,7 @@ export default async function OverviewPage() {
         </div>
         <div className="flex items-center gap-2 text-sm">
           <Badge tone={mode === "live" ? "green" : "amber"}>{mode === "live" ? <><Sparkles size={12} /> AI חי</> : <><FlaskConical size={12} /> AI במצב דמו</>}</Badge>
-          {lastRun && <span className="text-ink-500">סנכרון אחרון: {relativeHe(lastRun.startedAt)}</span>}
+          {lastSync > 0 && <span className="text-ink-500">סנכרון אחרון: {relativeHe(new Date(lastSync))}</span>}
         </div>
       </div>
 

@@ -317,6 +317,25 @@ export async function dismissLeadAction(leadId: string) {
   return { ok: true };
 }
 
+/** Assistant page: the student's own wording of a process 2 draft. */
+export async function saveDraftAction(leadId: string, text: string) {
+  const user = await requireUser();
+  const { saveDraftText } = await import("@/lib/listings/outreach-edit");
+  const r = await saveDraftText(user.id, leadId, String(text ?? ""));
+  revalidatePath("/assistant");
+  revalidatePath("/discover");
+  return r;
+}
+
+/** Assistant page: the student marks a draft as sent, or takes the mark back. The site itself sends nothing. */
+export async function setDraftSentAction(leadId: string, sent: boolean) {
+  const user = await requireUser();
+  const { setDraftSent } = await import("@/lib/listings/outreach-edit");
+  const r = await setDraftSent(user.id, leadId, sent === true);
+  for (const path of ["/assistant", "/apartments", "/discover", "/"]) revalidatePath(path);
+  return r;
+}
+
 /** Settings → «איתור דירות»: which Google Sheet to read listings from (view-by-link), or none. */
 export async function saveListingsSheetAction(url: string) {
   const user = await requireUser();
@@ -379,4 +398,15 @@ export async function changePasswordAction(input: { current: string; next: strin
   const keep = await currentSessionId();
   const others = await prisma.session.deleteMany({ where: { userId: user.id, ...(keep ? { id: { not: keep } } : {}) } });
   return { ok: true, signedOut: others.count };
+}
+
+/** Settings → «החשבון שלי»: the e-mail the account signs in with. */
+export async function changeEmailAction(input: { password: string; email: string }) {
+  const user = await requireUser();
+  const { withinLimit } = await import("@/lib/auth/limits");
+  if (!(await withinLimit("LOGIN_LIMITER", `password:${user.id}`))) return { error: "יותר מדי ניסיונות. נסו שוב בעוד דקה." };
+  const { changeEmail } = await import("@/lib/auth/account");
+  const r = await changeEmail(user.id, { password: String(input.password ?? ""), email: String(input.email ?? "") });
+  if ("ok" in r) revalidatePath("/settings");
+  return r;
 }
