@@ -57,7 +57,7 @@ describe("ingestion pipeline (MOCK mode)", () => {
   it("run 3: unknown sender never updates an arbitrary apartment; explicit confirmation needs approval", async () => {
     const snapshot = await prisma.candidate.findMany({ select: { id: true, status: true, viewingAt: true } });
     await ingest("fixtures/whatsapp/run-3-ambiguous-and-confirmation.json");
-    const unknown = await prisma.conversation.findUniqueOrThrow({ where: { provider_externalChatId: { provider: "mock_whatsapp", externalChatId: "wa-chat-unknown-0599" } } });
+    const unknown = await prisma.conversation.findUniqueOrThrow({ where: { userId_provider_externalChatId: { userId: "user-demo", provider: "mock_whatsapp", externalChatId: "wa-chat-unknown-0599" } } });
     expect(unknown.candidateId).toBeNull();
     expect(unknown.needsReview).toBe(true);
     const notif = await prisma.notification.findFirst({ where: { title: { contains: "לא משויכת" } } });

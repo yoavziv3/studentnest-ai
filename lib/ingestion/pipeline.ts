@@ -1,3 +1,4 @@
+import { linkReasonHe } from "./labels";
 import { prisma } from "@/lib/db";
 import { weekdayConflict } from "@/lib/ingestion/weekday";
 import { analyzeMessage, canAnalyze, type AnalyzeResult } from "@/lib/ai/analyze";
@@ -99,8 +100,8 @@ export async function runIngestion(opts: {
 
   for (const m of fetched.messages) {
     try {
-      // 1. Idempotency on (provider, external message id)
-      const dup = await prisma.message.findUnique({ where: { provider_externalId: { provider: conn.provider, externalId: m.externalId } } });
+      // 1. Idempotency on (account, provider, external message id)
+      const dup = await prisma.message.findUnique({ where: { userId_provider_externalId: { userId: opts.userId, provider: conn.provider, externalId: m.externalId } } });
       if (dup) {
         skipped++;
         push("dedupe", `skipped duplicate ${m.externalId}`, m.externalId);
@@ -108,11 +109,12 @@ export async function runIngestion(opts: {
       }
       // 2. Conversation + linking
       const allow = conn.allowlist.find((a) => a.externalChatId === m.externalChatId);
-      let convo = await prisma.conversation.findUnique({ where: { provider_externalChatId: { provider: conn.provider, externalChatId: m.externalChatId } } });
+      let convo = await prisma.conversation.findUnique({ where: { userId_provider_externalChatId: { userId: opts.userId, provider: conn.provider, externalChatId: m.externalChatId } } });
       if (!convo) {
         const link = await linkCandidate(opts.userId, m, allow?.candidateId ?? null);
         convo = await prisma.conversation.create({
           data: {
+            userId: opts.userId,
             provider: conn.provider,
             externalChatId: m.externalChatId,
             title: m.chatTitle,
@@ -123,7 +125,7 @@ export async function runIngestion(opts: {
           },
         });
         push("link", `conversation ${m.externalChatId} -> ${link.candidateId ?? "UNLINKED"} (${link.reason})`, m.externalId);
-        if (!link.candidateId) await notify(opts.userId, "שיחה לא משויכת דורשת בדיקה", `${m.chatTitle}: ${link.reason}`, "/settings#review");
+        if (!link.candidateId) await notify(opts.userId, "שיחה לא משויכת דורשת בדיקה", `${m.chatTitle}: ${linkReasonHe(link.reason)}`, "/settings#review");
       }
       // A closed card (signed, rejected, unavailable) is done: whatever is written in that chat afterwards has nothing
       // to do with the apartment, so it is neither stored nor sent to the model. Moving the card back to an open
@@ -138,7 +140,7 @@ export async function runIngestion(opts: {
       }
       // 3. Persist message
       const stored = await prisma.message.create({
-        data: { conversationId: convo.id, provider: conn.provider, externalId: m.externalId, direction: m.direction, senderLabel: m.senderLabel, body: m.subject ? `${m.subject}\n\n${m.body}` : m.body, sentAt: new Date(m.sentAt), ingestionRunId: run.id },
+        data: { conversationId: convo.id, userId: opts.userId, provider: conn.provider, externalId: m.externalId, direction: m.direction, senderLabel: m.senderLabel, body: m.subject ? `${m.subject}\n\n${m.body}` : m.body, sentAt: new Date(m.sentAt), ingestionRunId: run.id },
       });
       if (convo.candidateId) await logAudit(convo.candidateId, "system", "message", `${m.direction === "inbound" ? "התקבלה" : "נשלחה"} הודעה (${source}) מ-${m.senderLabel}`, { messageId: stored.id, externalId: m.externalId });
       const author: "student" | "landlord" = m.direction === "inbound" ? "landlord" : "student";

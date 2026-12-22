@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { withinLimit } from "@/lib/auth/limits";
 import { extractListing, missingRequired, type CallModel, type Correction, type Extracted } from "@/lib/listings/extract";
 import { intakeListing } from "@/lib/listings/intake";
 import type { AlertResult } from "@/lib/listings/score";
@@ -25,6 +26,9 @@ export type ProcessOutcome =
 
 interface Step { step: string; ok: boolean; note?: string }
 
+/** How many listings one account may send to the model in 24 hours. */
+export const LISTINGS_PER_DAY = 100;
+
 export async function processListingText(
   userId: string,
   input: { text: string; source?: string | null; sourceUrl?: string | null },
@@ -34,6 +38,13 @@ export async function processListingText(
   const text = (input.text ?? "").trim();
   if (text.length < 20) return { status: "error", error: "טקסט המודעה קצר מדי", runId: null };
   if (text.length > LISTING_TEXT_MAX) return { status: "error", error: `טקסט המודעה ארוך מדי (עד ${LISTING_TEXT_MAX} תווים)`, runId: null };
+
+  // Each listing is a paid model call, so one account gets a ceiling per minute and per day.
+  if (!opts.callModel) {
+    if (!(await withinLimit("AI_LIMITER", `listing:${userId}`))) return { status: "error", error: "יותר מדי מודעות בדקה אחת. נסו שוב בעוד דקה.", runId: null };
+    const today = await prisma.ingestionRun.count({ where: { userId, provider: "listings_ai", startedAt: { gte: new Date(Date.now() - 86400_000) } } });
+    if (today >= LISTINGS_PER_DAY) return { status: "error", error: `הגעתם למכסה של ${LISTINGS_PER_DAY} מודעות ב-24 שעות. אפשר להמשיך מחר.`, runId: null };
+  }
 
   const steps: Step[] = [{ step: "received", ok: true, note: `${text.length} תווים` }];
   const run = await prisma.ingestionRun.create({ data: { userId, provider: "listings_ai", trigger: opts.trigger, mode: opts.callModel ? "test" : "live", inputCount: 1 } });

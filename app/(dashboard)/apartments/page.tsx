@@ -8,6 +8,8 @@ import { LeadsInbox } from "@/components/crm/leads-inbox";
 import { toLeadView } from "@/lib/listings/view";
 import { syncSheet } from "@/lib/listings/sheet-sync";
 
+const INBOX_SIZE = 3;
+
 export default async function ApartmentsPage() {
   const user = await requireUser();
   await syncSheet(user.id); // new rows in the discovery sheet; at most one read every few minutes
@@ -25,12 +27,14 @@ export default async function ApartmentsPage() {
       lastMessageAt: c.conversations.flatMap((cv) => cv.messages).sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime())[0]?.sentAt.toISOString() ?? null,
     };
   });
-  const leadRows = await prisma.listingLead.findMany({ where: { userId: user.id, state: "new" }, orderBy: { createdAt: "desc" }, take: 30 });
-  const leads = leadRows.map(toLeadView);
+  // The board is this page's subject, so only the few strongest new listings are shown above it; the rest are on the search page.
+  const leadRows = await prisma.listingLead.findMany({ where: { userId: user.id, state: "new" }, orderBy: { createdAt: "desc" }, take: 300 });
+  const allLeads = leadRows.map(toLeadView);
+  const leads = [...allLeads].sort((a, b) => (b.matchScore ?? -1) - (a.matchScore ?? -1)).slice(0, INBOX_SIZE);
   return (
     <div>
       <PageHeader title="הדירות שלי" subtitle="ניהול ומעקב אחר כל הדירות שמעניינות אותך, עם עזרה חכמה של AI" icon={<LayoutGrid size={26} />} />
-      <LeadsInbox leads={leads} />
+      <LeadsInbox leads={leads} total={allLeads.length} />
       <CrmBoard initial={data} />
     </div>
   );

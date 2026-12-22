@@ -166,7 +166,7 @@ export async function resolveProposalAction(proposalId: string, approve: boolean
 
 export async function linkConversationAction(conversationId: string, candidateId: string | null) {
   const user = await requireUser();
-  const convo = await prisma.conversation.findUnique({ where: { id: conversationId } });
+  const convo = await prisma.conversation.findFirst({ where: { id: conversationId, userId: user.id } });
   if (!convo) return { error: "לא נמצא" };
   if (candidateId) {
     const cand = await prisma.candidate.findFirst({ where: { id: candidateId, userId: user.id } });
@@ -253,9 +253,7 @@ export async function disconnectAction(connectionId: string, deleteData: boolean
   const conn = await prisma.connection.findFirst({ where: { id: connectionId, userId: user.id } });
   if (!conn) return { error: "לא נמצא" };
   if (deleteData) {
-    const convos = await prisma.conversation.findMany({ where: { provider: conn.provider, candidate: { userId: user.id } }, select: { id: true } });
-    const unlinked = await prisma.conversation.findMany({ where: { provider: conn.provider, candidateId: null }, select: { id: true } });
-    await prisma.conversation.deleteMany({ where: { id: { in: [...convos, ...unlinked].map((c) => c.id) } } });
+    await prisma.conversation.deleteMany({ where: { userId: user.id, provider: conn.provider } });
   }
   await prisma.connection.update({ where: { id: conn.id }, data: { secretRef: null, state: conn.provider.startsWith("mock") ? "demo" : "disconnected", lastSyncCursor: null, lastError: null, health: null } });
   revalidatePath("/settings");
@@ -364,4 +362,21 @@ export async function savePreferencesAction(input: Record<string, unknown>) {
   const n = await rescoreAll(user.id);
   revalidatePath("/discover");
   return { ok: true, rescored: n };
+}
+
+/** The signed-in user replaces their own password; every other session of the account is signed out. */
+export async function changePasswordAction(input: { current: string; next: string }) {
+  const user = await requireUser();
+  const { PASSWORD_MIN, withinLimit } = await import("@/lib/auth/limits");
+  const { currentSessionId, hashPassword, verifyPassword } = await import("@/lib/auth");
+  if (!(await withinLimit("LOGIN_LIMITER", `password:${user.id}`))) return { error: "יותר מדי ניסיונות. נסו שוב בעוד דקה." };
+  const next = String(input.next ?? "");
+  if (next.length < PASSWORD_MIN) return { error: `הסיסמה החדשה צריכה להיות באורך ${PASSWORD_MIN} תווים לפחות` };
+  if (next.length > 200) return { error: "הסיסמה החדשה ארוכה מדי" };
+  if (!(await verifyPassword(String(input.current ?? ""), user.passwordHash))) return { error: "הסיסמה הנוכחית אינה נכונה" };
+  if (next === input.current) return { error: "הסיסמה החדשה זהה לנוכחית" };
+  await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(next) } });
+  const keep = await currentSessionId();
+  const others = await prisma.session.deleteMany({ where: { userId: user.id, ...(keep ? { id: { not: keep } } : {}) } });
+  return { ok: true, signedOut: others.count };
 }

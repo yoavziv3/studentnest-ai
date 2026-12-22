@@ -19,8 +19,8 @@ describe("deleting a card", () => {
     const id = added.candidateId;
     const conn = await prisma.connection.upsert({ where: { userId_provider: { userId: USER, provider: "mac_whatsapp" } }, update: {}, create: { userId: USER, provider: "mac_whatsapp", state: "connected" } });
     await prisma.chatAllowlist.create({ data: { connectionId: conn.id, externalChatId: "del-chat@lid", label: "בודק", candidateId: id } });
-    const conv = await prisma.conversation.create({ data: { provider: "mac_whatsapp", externalChatId: "del-chat@lid", candidateId: id, title: "בודק" } });
-    await prisma.message.create({ data: { conversationId: conv.id, provider: "mac_whatsapp", externalId: "del-1", direction: "outbound", senderLabel: "אני", body: "שלום", sentAt: new Date() } });
+    const conv = await prisma.conversation.create({ data: { userId: USER, provider: "mac_whatsapp", externalChatId: "del-chat@lid", candidateId: id, title: "בודק" } });
+    await prisma.message.create({ data: { conversationId: conv.id, userId: USER, provider: "mac_whatsapp", externalId: "del-1", direction: "outbound", senderLabel: "אני", body: "שלום", sentAt: new Date() } });
     await prisma.task.create({ data: { candidateId: id, title: "לבדוק", dedupeKey: "t1" } });
     const apartmentId = (await prisma.candidate.findUniqueOrThrow({ where: { id } })).apartmentId;
 

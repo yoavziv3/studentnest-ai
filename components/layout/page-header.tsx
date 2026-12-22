@@ -37,3 +37,13 @@ export function ComingSoonBanner({ text }: { text: string }) {
     </div>
   );
 }
+
+/** A capability that runs for real: what is active, and where its limit is. */
+export function ActiveBanner({ text }: { text: ReactNode }) {
+  return (
+    <div className="mb-6 flex items-center gap-3 rounded-2xl border border-forest-200 bg-forest-50 px-4 py-3 text-forest-900">
+      <span className="rounded-full bg-forest-200 px-2.5 py-0.5 text-xs font-bold">פעיל</span>
+      <p className="text-sm">{text}</p>
+    </div>
+  );
+}

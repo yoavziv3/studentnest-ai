@@ -14,7 +14,7 @@ const price = (n: number | null) => (n != null ? `₪${n.toLocaleString("he-IL")
  */
 const CAP = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></svg>';
 
-export function ListingMap({ leads, selectedId, onSelect, radiusKm }: { leads: LeadView[]; selectedId: string | null; onSelect: (id: string) => void; radiusKm: number }) {
+export function ListingMap({ leads, selectedId, onSelect, radiusKm, radiusLabel }: { leads: LeadView[]; selectedId: string | null; onSelect: (id: string) => void; radiusKm: number; radiusLabel?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const layer = useRef<LayerGroup | null>(null);
@@ -38,7 +38,7 @@ export function ListingMap({ leads, selectedId, onSelect, radiusKm }: { leads: L
       // Circle around the university: the distance chosen in the filter, or 1 km when no distance is set.
       ring.current!.clearLayers();
       const circle = L.circle([UNIVERSITY.lat, UNIVERSITY.lng], { radius: radiusKm * 1000, color: "#1b5243", weight: 2, opacity: 0.75, dashArray: "8 8", fillColor: "#2f8a6e", fillOpacity: 0.1, interactive: false }).addTo(ring.current!);
-      L.marker([UNIVERSITY.lat + (radiusKm / 111.2), UNIVERSITY.lng], { interactive: false, keyboard: false, icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<div class="map-ring-label">${radiusKm} ק״מ מהאוניברסיטה</div>` }) }).addTo(ring.current!);
+      L.marker([UNIVERSITY.lat + (radiusKm / 111.2), UNIVERSITY.lng], { interactive: false, keyboard: false, icon: L.divIcon({ className: "", iconSize: [0, 0], html: `<div class="map-ring-label">${radiusLabel ?? `${radiusKm} ק״מ מהאוניברסיטה`}</div>` }) }).addTo(ring.current!);
       const group = layer.current!;
       group.clearLayers();
       const located = leads.filter((l) => l.lat != null && l.lng != null);
@@ -58,7 +58,7 @@ export function ListingMap({ leads, selectedId, onSelect, radiusKm }: { leads: L
       if (!selectedId) map.current.fitBounds(L.latLngBounds(points).extend(circle.getBounds()), { padding: [30, 30], maxZoom: 16 });
     })();
     return () => { cancelled = true; };
-  }, [leads, selectedId, radiusKm]);
+  }, [leads, selectedId, radiusKm, radiusLabel]);
 
   useEffect(() => () => { map.current?.remove(); map.current = null; layer.current = null; ring.current = null; }, []);
 

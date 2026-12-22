@@ -1,4 +1,5 @@
 import type { LeadView } from "@/lib/listings/view";
+import { OUTREACH_REASON_HE } from "@/lib/listings/outreach-view";
 
 /** Process 2: the draft message to the landlord, or why no draft was saved. Sending stays manual. */
 export function OutreachNote({ outreach }: { outreach: LeadView["outreach"] }) {
@@ -8,15 +9,7 @@ export function OutreachNote({ outreach }: { outreach: LeadView["outreach"] }) {
       {outreach.draft ? (
         <><p className="font-semibold">טיוטת פנייה לאישור</p><p>{outreach.draft}</p></>
       ) : (
-        <p>טיוטה לא נשמרה. {{
-          invalid_score: "ציון ההתאמה חסר או אינו תקין.",
-          below_threshold: "ציון ההתאמה נמוך מ־80.",
-          address_review: "נמצאה כתובת דומה בחשבון. נדרשת בדיקה.",
-          model_unavailable: "לא הוגדר מודל ליצירת טיוטות.",
-          model_error: "התקבלה שגיאה בהפעלת המודל.",
-          invalid_model_output: "תשובת המודל נכשלה בבדיקת התקינות.",
-          draft_saved: "",
-        }[outreach.status]}</p>
+        <p>טיוטה לא נשמרה. {outreach.status === "draft_saved" ? "" : OUTREACH_REASON_HE[outreach.status]}</p>
       )}
     </div>
   );

@@ -1,21 +1,22 @@
 "use client";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BedDouble, Building2, Check, DoorOpen, ExternalLink, Footprints, Home, MapPin, Phone, PhoneOff, Plus, RotateCcw, Ruler, Search, SlidersHorizontal, Users, X } from "lucide-react";
-import { addLeadAction, dismissLeadAction, geocodePendingAction, restoreLeadAction } from "@/lib/actions";
+import { AlertTriangle, BedDouble, Bell, Building2, Check, DoorOpen, ExternalLink, Footprints, Home, Loader2, MapPin, Phone, PhoneOff, Plus, RotateCcw, Ruler, Search, SlidersHorizontal, Users, X } from "lucide-react";
+import { addLeadAction, dismissLeadAction, geocodePendingAction, restoreLeadAction, savePreferencesAction } from "@/lib/actions";
 import { ListingMap } from "@/components/discover/listing-map";
 import { OutreachNote } from "@/components/crm/outreach-note";
 import { ComingSoon } from "@/components/layout/mode-badge";
 import { Badge, Button, Card, CardBody, CardHeader, Input, Select } from "@/components/ui";
 import { RangeSlider } from "@/components/ui/range-slider";
-import { DISTANCE_SCALE, EMPTY_FILTER, filterLeads, RENT_SCALE, ROOMS_SCALE, type LeadFilter, type LeadView } from "@/lib/listings/view";
+import { DEFAULT_ALERT_THRESHOLD, MATCH_POINTS, type Preferences } from "@/lib/listings/match";
+import { DISTANCE_SCALE, EMPTY_FILTER, filterFromPreferences, filterLeads, preferencesFromFilter, RENT_SCALE, ROOMS_SCALE, THRESHOLD_SCALE, WALK_MINUTES_PER_KM, walkMinutes, type LeadFilter, type LeadView } from "@/lib/listings/view";
 import { cn, relativeHe } from "@/lib/utils";
 
-function FilterGroup({ title, children, soon }: { title: string; children: React.ReactNode; soon?: boolean }) {
+function FilterGroup({ title, children, soon, points }: { title: string; children: React.ReactNode; soon?: boolean; points?: number }) {
   return (
     <div>
-      <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink-900">{title}{soon && <ComingSoon />}</p>
+      <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink-900">{title}{soon && <ComingSoon />}{points != null && <span className="mr-auto rounded-full bg-forest-100 px-2 py-0.5 text-[11px] font-medium text-forest-800" title="הנקודות שהתנאי הזה נותן בציון ההתאמה"><span className="ltr">{points}</span> נק׳ בציון</span>}</p>
       {children}
     </div>
   );
@@ -77,16 +78,44 @@ function ListingCard({ l, busy, selected, onAdd, onDismiss, onRestore }: { l: Le
   );
 }
 
-/** Filters + list over the listings the discovery process delivered. Property type and the AI match score are not available yet. */
-export function ListingSearch({ leads }: { leads: LeadView[] }) {
+type SaveState = { state: "idle" | "saving" | "saved" | "error"; text?: string };
+
+/**
+ * One panel for "what I am looking for": the sliders filter the list on the spot, and the highest rent,
+ * the fewest rooms and the longest walk are saved as the student's preferences, which the match score
+ * and the alert of process 1 use. Property type is not available yet.
+ */
+export function ListingSearch({ leads, prefs, emailEnabled }: { leads: LeadView[]; prefs: Preferences | null; emailEnabled: boolean }) {
   const router = useRouter();
-  const [f, setF] = useState<LeadFilter>(EMPTY_FILTER);
+  const [f, setF] = useState<LeadFilter>(() => filterFromPreferences(prefs));
+  const [threshold, setThreshold] = useState(prefs?.alertThreshold ?? DEFAULT_ALERT_THRESHOLD);
+  const [email, setEmail] = useState(prefs?.alertEmail ?? "");
+  const [emailDraft, setEmailDraft] = useState(prefs?.alertEmail ?? "");
+  const [save, setSave] = useState<SaveState>({ state: "idle" });
+
+  // Saved a moment after the last change, so dragging a thumb does not write on every step.
+  const { maxRent, minRooms, maxDistanceMinutes } = f;
+  const wanted = JSON.stringify({ ...preferencesFromFilter({ maxRent, minRooms, maxDistanceMinutes }), alertThreshold: threshold, alertEmail: email });
+  const stored = useRef(wanted);
+  useEffect(() => {
+    if (wanted === stored.current) return;
+    const timer = setTimeout(async () => {
+      setSave({ state: "saving" });
+      const r = await savePreferencesAction(JSON.parse(wanted)).catch(() => ({ error: "השמירה נכשלה, נסו שוב" }));
+      if ("error" in r && r.error) { setSave({ state: "error", text: r.error }); return; }
+      stored.current = wanted;
+      setSave({ state: "saved", text: `נשמר. ${"rescored" in r ? r.rescored : 0} מודעות קיבלו ציון מחדש.` });
+      router.refresh();
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [wanted, router]);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof LeadFilter>(k: K, v: LeadFilter[K]) => setF((p) => ({ ...p, [k]: v }));
   const shown = useMemo(() => filterLeads(leads, f), [leads, f]);
   const dismissed = leads.filter((l) => l.state === "dismissed").length;
-  const unlocated = leads.filter((l) => l.distanceKm == null).length;
+  const unlocated = leads.filter((l) => walkMinutes(l) == null).length;
+  const radiusKm = maxDistanceMinutes == null ? 1 : Math.round((maxDistanceMinutes / WALK_MINUTES_PER_KM) * 10) / 10;
   const onMap = shown.filter((l) => l.lat != null).length;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const pick = (id: string) => { setSelectedId(id); document.getElementById(`lead-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }); };
@@ -120,14 +149,15 @@ export function ListingSearch({ leads }: { leads: LeadView[] }) {
     <>
       <aside className="lg:col-span-3">
         <Card className="fade-up">
-          <CardHeader title="סינון תוצאות" icon={<SlidersHorizontal size={20} />} action={active ? <Button size="sm" variant="ghost" onClick={() => setF(EMPTY_FILTER)}>איפוס</Button> : undefined} />
+          <CardHeader title="מה אני מחפש" icon={<SlidersHorizontal size={20} />} action={active ? <Button size="sm" variant="ghost" onClick={() => setF(EMPTY_FILTER)}>איפוס</Button> : undefined} />
           <CardBody className="space-y-6">
+            <p className="-mt-2 text-xs text-ink-500">הפסים מסננים את הרשימה מיד, ונשמרים כהעדפות שלפיהן מחושב ציון ההתאמה של כל מודעה.</p>
             <div className="relative">
               <Input value={f.query} onChange={(e) => set("query", e.target.value)} placeholder="כתובת, רחוב או מילה מהמודעה…" className="pr-10" aria-label="חיפוש בכתובת ובטקסט המודעה" />
               <Search size={16} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-300" />
             </div>
 
-            <FilterGroup title="טווח מחירים (חודשי)">
+            <FilterGroup title="טווח מחירים (חודשי)" points={MATCH_POINTS.budget}>
               <RangeSlider {...RENT_SCALE} value={[f.minRent ?? RENT_SCALE.min, f.maxRent ?? RENT_SCALE.max]} labelLow="מחיר מינימלי" labelHigh="מחיר מקסימלי" format={shekel}
                 onChange={([lo, hi]) => setF((p) => ({ ...p, minRent: lo <= RENT_SCALE.min ? null : lo, maxRent: hi >= RENT_SCALE.max ? null : hi }))} />
               <div className="mt-2 grid grid-cols-2 gap-2 text-center text-sm text-ink-700">
@@ -136,18 +166,18 @@ export function ListingSearch({ leads }: { leads: LeadView[] }) {
               </div>
             </FilterGroup>
 
-            <FilterGroup title="מספר חדרים">
+            <FilterGroup title="מספר חדרים" points={MATCH_POINTS.rooms}>
               <RangeSlider {...ROOMS_SCALE} value={[f.minRooms ?? ROOMS_SCALE.min, f.maxRooms ?? ROOMS_SCALE.max]} labelLow="מינימום חדרים" labelHigh="מקסימום חדרים" format={String}
                 onChange={([lo, hi]) => setF((p) => ({ ...p, minRooms: lo <= ROOMS_SCALE.min ? null : lo, maxRooms: hi >= ROOMS_SCALE.max ? null : hi }))} />
               <p className="mt-2 text-sm text-ink-700">{f.minRooms == null && f.maxRooms == null ? "כל מספר חדרים" : <>מ-<span className="ltr font-medium">{f.minRooms ?? ROOMS_SCALE.min}</span> {f.maxRooms == null ? "ומעלה" : <>עד <span className="ltr font-medium">{f.maxRooms}</span></>} · חדרים</>}</p>
             </FilterGroup>
 
-            <FilterGroup title="מרחק מהאוניברסיטה">
-              <RangeSlider {...DISTANCE_SCALE} single value={[DISTANCE_SCALE.min, f.maxDistanceKm ?? DISTANCE_SCALE.max]} labelLow="" labelHigh="מרחק מקסימלי בקילומטרים" format={(v) => (v >= DISTANCE_SCALE.max ? "כל מרחק" : `עד ${v} קילומטר`)}
-                onChange={([, hi]) => set("maxDistanceKm", hi >= DISTANCE_SCALE.max ? null : hi)} />
-              <p className="mt-2 text-sm text-ink-700">{f.maxDistanceKm == null ? "כל מרחק" : <>עד <span className="ltr font-medium">{f.maxDistanceKm}</span> ק״מ</>}</p>
-              <p className="mt-1 text-xs text-ink-500">מרחק בקו אווירי, בקירוב: המיקום מחושב לפי הרחוב ולא לפי מספר הבית.</p>
-              {f.maxDistanceKm != null && unlocated > 0 && <Check2 label={`להציג גם ${unlocated} מודעות שהכתובת שלהן לא אותרה במפה`} checked={f.includeUnknownDistance} onChange={(v) => set("includeUnknownDistance", v)} />}
+            <FilterGroup title="מרחק מהאוניברסיטה" points={MATCH_POINTS.distance}>
+              <RangeSlider {...DISTANCE_SCALE} single value={[DISTANCE_SCALE.min, maxDistanceMinutes ?? DISTANCE_SCALE.max]} labelLow="" labelHigh="מרחק מקסימלי בדקות הליכה" format={(v) => (v >= DISTANCE_SCALE.max ? "כל מרחק" : `עד ${v} דקות הליכה`)}
+                onChange={([, hi]) => set("maxDistanceMinutes", hi >= DISTANCE_SCALE.max ? null : hi)} />
+              <p className="mt-2 text-sm text-ink-700">{maxDistanceMinutes == null ? "כל מרחק" : <>עד <span className="ltr font-medium">{maxDistanceMinutes}</span> דקות הליכה <span className="text-xs text-ink-500">(כ-<span className="ltr">{radiusKm}</span> ק״מ)</span></>}</p>
+              <p className="mt-1 text-xs text-ink-500">לפי הדקות שכתובות במודעה. כשלא כתוב, הערכה לפי המיקום במפה: <span className="ltr">{WALK_MINUTES_PER_KM}</span> דקות לקילומטר בקו אווירי.</p>
+              {maxDistanceMinutes != null && unlocated > 0 && <Check2 label={`להציג גם ${unlocated} מודעות שהמרחק שלהן לא ידוע`} checked={f.includeUnknownDistance} onChange={(v) => set("includeUnknownDistance", v)} />}
             </FilterGroup>
 
             <FilterGroup title="מה חשוב לי">
@@ -166,7 +196,29 @@ export function ListingSearch({ leads }: { leads: LeadView[] }) {
               </div>
             </FilterGroup>
 
+            <FilterGroup title="התראה על דירה חדשה">
+              <RangeSlider {...THRESHOLD_SCALE} single value={[THRESHOLD_SCALE.min, threshold]} labelLow="" labelHigh="ציון ההתאמה שממנו נשלחת התראה" format={(v) => `מציון ${v}`}
+                onChange={([, hi]) => setThreshold(hi)} />
+              <p className="mt-2 flex items-center gap-1.5 text-sm text-ink-700"><Bell size={14} className="shrink-0 text-forest-700" /> מציון <span className="ltr font-medium">{threshold}</span> ומעלה, בפעמון שבראש העמוד</p>
+              {emailEnabled ? (
+                <>
+                  <Input className="ltr mt-2" type="email" value={emailDraft} onChange={(e) => setEmailDraft(e.target.value)} onBlur={() => setEmail(emailDraft.trim())}
+                    onKeyDown={(e) => { if (e.key === "Enter") setEmail(emailDraft.trim()); }} placeholder="name@example.com" aria-label="מייל להתראות (רשות)" />
+                  <p className="mt-1 text-xs text-ink-500">מייל להתראות, רשות. בלי כתובת ההתראה מופיעה רק בפעמון.</p>
+                </>
+              ) : (
+                <p className="mt-1 text-xs text-ink-500">התראה במייל אינה זמינה: באתר לא מוגדר שירות לשליחת מיילים.</p>
+              )}
+            </FilterGroup>
+
             {dismissed > 0 && <Check2 label={`להציג גם ${dismissed} מודעות שסומנו כלא רלוונטיות`} checked={f.showDismissed} onChange={(v) => set("showDismissed", v)} />}
+
+            <p className={cn("flex items-start gap-1.5 border-t border-ivory-300 pt-3 text-xs", save.state === "error" ? "text-red-700" : "text-ink-500")} aria-live="polite">
+              {save.state === "saving" ? <><Loader2 size={13} className="mt-0.5 shrink-0 animate-spin" /> שומר את ההעדפות…</>
+                : save.state === "error" ? <><AlertTriangle size={13} className="mt-0.5 shrink-0" /> ההעדפות לא נשמרו: {save.text}</>
+                : save.state === "saved" ? <><Check size={13} className="mt-0.5 shrink-0 text-forest-700" /> {save.text}</>
+                : <><Check size={13} className="mt-0.5 shrink-0" /> ההעדפות נשמרות אוטומטית. נתון שלא מופיע במודעה לא מקבל נקודות בציון.</>}
+            </p>
           </CardBody>
         </Card>
       </aside>
@@ -194,7 +246,7 @@ export function ListingSearch({ leads }: { leads: LeadView[] }) {
           <div className="card p-6 text-sm text-ink-700">
             <p className="font-semibold text-ink-900">אין דירות שמתאימות לסינון</p>
             <p className="mt-1">נסו להרחיב את טווח המחירים או להסיר תנאי.</p>
-            <Button size="sm" variant="secondary" className="mt-3" onClick={() => setF(EMPTY_FILTER)}>איפוס הסינון</Button>
+            <Button size="sm" variant="secondary" className="mt-3" onClick={() => setF(EMPTY_FILTER)}>איפוס החיפוש</Button>
           </div>
         ) : (
           shown.map((l) => <ListingCard key={l.id} l={l} busy={pending} selected={l.id === selectedId} onAdd={() => run(() => addLeadAction(l.id))} onDismiss={() => run(() => dismissLeadAction(l.id))} onRestore={() => run(() => restoreLeadAction(l.id))} />)
@@ -203,7 +255,7 @@ export function ListingSearch({ leads }: { leads: LeadView[] }) {
 
       <section className="lg:col-span-5">
         <div className="card fade-up sticky top-24 flex h-[420px] flex-col overflow-hidden lg:h-[calc(100vh-9rem)] lg:min-h-[560px]">
-          <div className="min-h-0 flex-1"><ListingMap leads={shown} selectedId={selectedId} onSelect={pick} radiusKm={f.maxDistanceKm ?? 1} /></div>
+          <div className="min-h-0 flex-1"><ListingMap leads={shown} selectedId={selectedId} onSelect={pick} radiusKm={radiusKm} radiusLabel={maxDistanceMinutes == null ? undefined : `${maxDistanceMinutes} דקות הליכה, כ-${radiusKm} ק״מ`} /></div>
           <p className="border-t border-ivory-300 bg-white px-4 py-2 text-xs text-ink-500">
             {pendingGeo && geoStalled ? "חלק מהכתובות עוד לא אותרו במפה; ננסה שוב בכניסה הבאה. " : pendingGeo ? "מאתר כתובות במפה… " : <>במפה <span className="ltr">{onMap}</span> מתוך <span className="ltr">{shown.length}</span> הדירות שברשימה.{shown.length > onMap && " השאר לא אותרו לפי הכתובת."} </>}המיקום הוא לפי הרחוב, לא לפי מספר הבית.
           </p>

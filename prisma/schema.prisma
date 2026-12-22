@@ -130,6 +130,7 @@ model ChatAllowlist {
 
 model Conversation {
   id             String   @id @default(cuid())
+  userId         String   @default("") // the account that read this chat; always set by the pipeline
   candidateId    String?
   candidate      Candidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
   provider       String
@@ -143,13 +144,14 @@ model Conversation {
 
   messages Message[]
 
-  @@unique([provider, externalChatId])
+  @@unique([userId, provider, externalChatId])
 }
 
 model Message {
   id             String   @id @default(cuid())
   conversationId String
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String   @default("") // same account as the conversation, kept here for the idempotency key
   provider       String
   externalId     String
   direction      String   // inbound | outbound
@@ -161,7 +163,7 @@ model Message {
 
   analyses AnalysisRun[]
 
-  @@unique([provider, externalId])
+  @@unique([userId, provider, externalId])
 }
 
 /// One AI (or MOCK) extraction per message.

@@ -13,7 +13,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <main className="mx-auto w-full max-w-[1440px] px-4 sm:px-6 py-8 flex-1">{children}</main>
       <footer className="mx-auto w-full max-w-[1440px] px-6 py-6 text-xs text-ink-500 flex flex-wrap gap-x-4 gap-y-1">
         <span>StudentNest AI · פרויקט קורס יסודות מערכות מידע</span>
-        <span>הנתונים בדמו הם פיקטיביים. ה-AI מציע, המשתמש מאשר.</span>
+        <span>ה-AI מציע, אתם מאשרים. האתר אינו שולח הודעות בשמכם.</span>
       </footer>
     </>
   );

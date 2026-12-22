@@ -20,6 +20,11 @@ export async function destroySession() {
   jar.delete(COOKIE);
 }
 
+/** The session cookie's id, for "sign out everywhere else". */
+export async function currentSessionId(): Promise<string | null> {
+  return (await cookies()).get(COOKIE)?.value ?? null;
+}
+
 export async function getCurrentUser() {
   const jar = await cookies();
   const id = jar.get(COOKIE)?.value;

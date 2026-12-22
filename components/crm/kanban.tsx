@@ -98,7 +98,7 @@ export function CrmBoard({ initial }: { initial: CandidateCardData[] }) {
   }
 
   const counts = {
-    total: items.length,
+    total: items.filter((c) => !TERMINAL_STATUSES.includes(c.status as CandidateStatus)).length, // open cards only, as on the overview
     viewings: items.filter((c) => c.viewingAt && new Date(c.viewingAt) > new Date()).length,
     tasks: items.reduce((n, c) => n + c.openTasks, 0),
     proposals: items.reduce((n, c) => n + c.pendingProposals, 0),
