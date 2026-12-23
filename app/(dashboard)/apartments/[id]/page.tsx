@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, BedDouble, Ruler, Sofa, Link2, Phone, Mail, Sparkles, MessageSquare, ClipboardList, History, StickyNote, Home } from "lucide-react";
+import { ArrowRight, BedDouble, Ruler, Sofa, Link2, Phone, Mail, Sparkles, MessageSquare, ClipboardList, History, StickyNote, Home, FileText } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { Card, CardHeader, CardBody, Badge, EmptyState } from "@/components/ui";
@@ -8,6 +8,9 @@ import { STATUS_LABELS_HE, STATUS_TONES, type CandidateStatus } from "@/lib/crm/
 import { INTENT_LABELS_HE, type Intent } from "@/lib/ai/schema";
 import { cn, fmtDate, fmtMoney } from "@/lib/utils";
 import { EditButtons, NoteForm, ProposalList, StatusControl, TaskList, ViewingForm, type ProposalData } from "@/components/crm/detail-panels";
+import { parseFollowup } from "@/lib/contracts/followup";
+import { LEVEL_HE } from "@/lib/contracts/topics";
+import { STATE_HE, parseReport } from "@/lib/contracts/view";
 
 export default async function CandidatePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,6 +24,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
       proposals: { orderBy: { createdAt: "desc" }, include: { analysis: { include: { message: true } } } },
       auditEvents: { orderBy: { createdAt: "desc" } },
       conversations: { include: { messages: { orderBy: { sentAt: "asc" }, include: { analyses: { orderBy: { createdAt: "desc" }, take: 1 } } } } },
+      contractAnalyses: { orderBy: { createdAt: "desc" }, take: 5 },
     },
   });
   if (!c) notFound();
@@ -114,6 +118,39 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
           <Card className="fade-up">
             <CardHeader icon={<ClipboardList size={20} />} title="משימות" subtitle="ידניות ומוצעות על ידי AI" />
             <CardBody><TaskList candidateId={c.id} tasks={c.tasks.map((t) => ({ id: t.id, title: t.title, dueAt: t.dueAt?.toISOString() ?? null, state: t.state, source: t.source }))} /></CardBody>
+          </Card>
+          <Card className="fade-up">
+            <CardHeader icon={<FileText size={20} />} title="ניתוח חוזה" subtitle="דוח על חוזה השכירות של הדירה, ושאלות לבעל הדירה" />
+            <CardBody className="space-y-3">
+              {c.contractAnalyses.length === 0 && <p className="text-sm text-ink-500">{c.status === "CONTRACT_RECEIVED" ? "התקבל חוזה לדירה הזאת, והוא עדיין לא נותח." : "עדיין לא נותח חוזה לדירה הזאת."}</p>}
+              {c.contractAnalyses.map((a) => {
+                const report = a.state === "done" ? parseReport(a.report) : null;
+                const followup = parseFollowup(a.followup);
+                return (
+                  <div key={a.id} className="rounded-xl border border-ivory-300 bg-white p-3">
+                    <Link prefetch={false} href={`/contracts/${a.id}`} className="block truncate text-sm font-semibold text-ink-900 hover:underline" dir="auto">{a.fileName}</Link>
+                    <p className="text-xs text-ink-500">{fmtDate(a.createdAt)}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {report ? (
+                        <>
+                          <Badge tone="red">{LEVEL_HE.high} <span className="ltr">{report.counts.high}</span></Badge>
+                          <Badge tone="amber">{LEVEL_HE.medium} <span className="ltr">{report.counts.medium}</span></Badge>
+                          <Badge tone="green">{LEVEL_HE.low} <span className="ltr">{report.counts.low}</span></Badge>
+                          {a.partial && <Badge tone="amber">ניתוח חלקי</Badge>}
+                        </>
+                      ) : <Badge tone="amber">{STATE_HE[a.state] ?? a.state}</Badge>}
+                    </div>
+                    {report && (
+                      <p className="mt-2 text-xs text-ink-700">
+                        {followup ? (followup.sentAt ? "השאלות נשלחו לבעל הדירה." : "הודעת המשך עם השאלות ממתינה לשליחה שלכם.") : `${report.questions.length} שאלות לבעל הדירה ממתינות לבחירה שלכם.`}{" "}
+                        <Link prefetch={false} href={`/contracts/${a.id}#followup`} className="font-medium text-forest-700 hover:underline">{followup && !followup.sentAt ? "להודעה" : "לשאלות"}</Link>
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+              <Link prefetch={false} href={`/contracts?candidate=${c.id}`} className="inline-flex h-8 items-center rounded-xl bg-forest-100 px-3 text-sm font-medium text-forest-800 hover:bg-forest-200">{c.contractAnalyses.length ? "ניתוח חוזה נוסף" : "העלאת חוזה לניתוח"}</Link>
+            </CardBody>
           </Card>
           <Card className="fade-up">
             <CardHeader icon={<StickyNote size={20} />} title="הערות" />

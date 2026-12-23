@@ -12,7 +12,9 @@ Responses are JSON. Errors: `401 {error:"unauthorized"}`, `400/422 {error, issue
 | POST | `/api/ingest` `{connectionId, trigger?}` | run one ingestion for a connection; returns `IngestionSummary` |
 | POST | `/api/integrations/listings/intake` | discovery process delivers one extracted listing as a lead (Bearer key), see [LISTINGS.md](LISTINGS.md) |
 | POST | `/api/integrations/listings/upsert` | older session-authenticated contract, kept for the UI; the discovery scenario uses `intake` |
-| GET | `/api/hooks/contract-received` | **contract for the contract-analysis module** (`POST` → 501 reserved) |
+| GET | `/api/hooks/contract-received` | cards in stage `CONTRACT_RECEIVED`, each with its latest finished contract analysis (counts, questions) |
+| POST | `/api/contracts/analyze` | process 4: multipart `file` (PDF) + optional `candidateId`; streams NDJSON `stage` / `ping` lines and one final `result` |
+| GET | `/api/contracts/{id}/report` | the DOCX report of a finished analysis (`Lease_Analysis_<file>_<date>.docx`), owner only |
 
 Most UI mutations use Next.js server actions in `lib/actions.ts` (same validation and audit path).
 

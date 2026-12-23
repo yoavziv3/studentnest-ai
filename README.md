@@ -8,8 +8,10 @@ message ingestion from WhatsApp (Mac agent reading the official desktop app, Cir
 schema-validated AI extraction (live Claude or recorded MOCK), deterministic business rules, human-approval
 proposals, tasks, notifications, full audit timeline, per-chat consent, ingestion run logs, run-evidence harness.
 
-**Visual placeholders only (other team members' processes):** apartment discovery/map, personal assistant,
-contract analysis. Their controls are disabled and labelled «בקרוב».
+**Contract analysis (Process 4):** upload one lease contract as a PDF and get a structured Hebrew report
+over 15 fixed topics (clause, page, exact quote, plain explanation, attention level, question for the
+landlord), a DOCX download, and a hand-off of the approved questions to the apartment card. The model
+proposes; code verifies quotes against the file and sets the attention levels. See `docs/CONTRACTS.md`.
 
 ## Quick start
 

@@ -1,285 +1,177 @@
-import type { ReactNode } from "react";
-import {
-  FileText,
-  UploadCloud,
-  FolderOpen,
-  Sparkles,
-  CheckCircle2,
-  AlertTriangle,
-  XCircle,
-  Coins,
-  LogOut,
-  Wrench,
-  Lightbulb,
-  Info,
-  Clock,
-  Download,
-  Share2,
-  ChevronDown,
-  Scale,
-  Webhook,
-  Check,
-} from "lucide-react";
-import { PageHeader, ComingSoonBanner } from "@/components/layout/page-header";
-import { ComingSoon } from "@/components/layout/mode-badge";
-import { Card, CardHeader, CardBody, Badge, Button } from "@/components/ui";
+import Link from "next/link";
+import { AlertTriangle, Check, Clock, Download, FileSearch, FileText, Info, ListChecks, Scale, Send } from "lucide-react";
+import { requireUser } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { ActiveBanner, PageHeader, StatCard } from "@/components/layout/page-header";
+import { UploadPanel } from "@/components/contracts/upload-panel";
+import { Badge, Card, CardBody, CardHeader, EmptyState } from "@/components/ui";
+import { CONTRACT_MAX_BYTES } from "@/lib/contracts/analyze";
+import { parseFollowup } from "@/lib/contracts/followup";
+import { LEVEL_HE, PRECEDENCE, TOPICS } from "@/lib/contracts/topics";
+import { STATE_HE, parseReport } from "@/lib/contracts/view";
+import { fmtDate } from "@/lib/utils";
 
-/* ------------------------------------------------------------------ */
-/* Demo data — illustrative only, this is not legal advice               */
-/* ------------------------------------------------------------------ */
+export const dynamic = "force-dynamic";
 
-type Status = "ok" | "warn" | "issue";
-
-const CLAUSES: { icon: ReactNode; title: string; status: Status; text: string }[] = [
-  {
-    icon: <Coins size={18} />,
-    title: "פיקדון",
-    status: "ok",
-    text: "גובה הפיקדון הוא 2 חודשי שכירות (₪5,700), מתועד בחוזה ותנאי ההחזרה ברורים.",
-  },
-  {
-    icon: <LogOut size={18} />,
-    title: "יציאה מוקדמת",
-    status: "warn",
-    text: "ניתן לצאת מהחוזה לפני תום התקופה, אך נדרשת הודעה מראש של 60 יום ותשלום פיצוי בגובה חצי חודש שכירות.",
-  },
-  {
-    icon: <Wrench size={18} />,
-    title: "תיקונים",
-    status: "issue",
-    text: "החוזה מטיל על השוכר אחריות רחבה לתיקונים, גם בגין בלאי סביר — סעיף שכדאי לבקש לצמצם.",
-  },
-];
-
-const STATUS_META: Record<Status, { label: string; tone: "green" | "amber" | "red"; icon: ReactNode }> = {
-  ok: { label: "תקין", tone: "green", icon: <CheckCircle2 size={13} /> },
-  warn: { label: "שימו לב", tone: "amber", icon: <AlertTriangle size={13} /> },
-  issue: { label: "בעייתי", tone: "red", icon: <XCircle size={13} /> },
-};
-
-const RECENT: { name: string; date: string; state: "done" | "pending" }[] = [
-  { name: "חוזה שכירות — רגר 12", date: "16 בנוב׳ 2026", state: "done" },
-  { name: "חוזה — המצודה 7", date: "10 בנוב׳ 2026", state: "done" },
-  { name: "טיוטה — שדרות טוביהו 18", date: "5 בנוב׳ 2026", state: "pending" },
-  { name: "חוזה — השלום 25", date: "28 באוק׳ 2026", state: "done" },
-];
-
-const RECOMMENDATIONS = [
-  "לשקול לנהל משא ומתן על הפחתת הפיצוי ביציאה מוקדמת.",
-  "להוסיף סעיף שמגביל את אחריות התיקונים לבלאי חריג בלבד.",
-  "לוודא שיש תיעוד מסודר של מצב הדירה בתחילת השכירות.",
+/** The order of process 4, as `analyzeContract` runs it. */
+const STEPS: { title: string; body: string; by: "קוד" | "AI" | "אתם" }[] = [
+  { by: "קוד", title: "בדיקת הקובץ", body: "הקוד בודק שזה קובץ PDF תקין ולא מוגן בסיסמה, וקורא את הטקסט של כל עמוד. קובץ שאינו קריא נעצר כאן, עם בקשה להעלות קובץ תקין." },
+  { by: "AI", title: "קריאת החוזה", body: `המודל קורא את הקובץ, מחלץ את פרטי השכירות ועובר על ${TOPICS.length} נושאי הבדיקה הקבועים. לכל ממצא הוא מצרף מספר סעיף, מספר עמוד וציטוט, הסבר פשוט ושאלה לבעל הדירה.` },
+  { by: "קוד", title: "כיסוי הנושאים", body: `הקוד מוודא שיש שורה לכל אחד מ-${TOPICS.length} הנושאים. נושא שאין לו שורה מסומן "לא נמצא בחוזה" ומקבל שאלה מתאימה.` },
+  { by: "קוד", title: "אימות ציטוטים", body: "כל ציטוט מחופש בטקסט הקובץ. מספר עמוד שגוי מתוקן, וציטוט שלא אותר בקובץ אינו מוצג כממצא מאומת." },
+  { by: "קוד", title: "רמת תשומת לב", body: `המודל רק מדווח אילו תנאים מתקיימים בסעיף. את הרמה קובע הקוד לפי כלל הקדימות: כשמתקיימים תנאים מכמה רמות, נבחרת הרמה ${PRECEDENCE === "lowest" ? "הנמוכה" : "הגבוהה"} ביותר.` },
+  { by: "קוד", title: "דוח Word", body: "מהדוח השמור מופק קובץ DOCX בעברית, מימין לשמאל, עם טבלת הניתוח, צבעי הרמות, מידע חסר, סתירות ושאלות מרוכזות." },
+  { by: "אתם", title: "שאלות לבעל הדירה", body: "אתם בוחרים אילו שאלות להעביר לכרטיס הדירה. שם נבנית הודעת המשך שאתם שולחים בעצמכם. האתר אינו פונה לבעל הדירה." },
 ];
 
 const DELIVERABLES = [
-  "סיכום קצר של תנאי החוזה בשפה פשוטה",
-  "ניתוח סעיפים חשובים (פיקדון, יציאה, תיקונים ועוד)",
-  "זיהוי סיכונים וסעיפים בעייתיים",
-  "המלצות מעשיות לשיפור או משא ומתן",
+  "סיכום פרטי החוזה בשפה פשוטה",
+  `טבלת ניתוח של ${TOPICS.length} נושאים קבועים, עם סעיף, עמוד וציטוט`,
+  "רמת תשומת לב לכל נושא: נמוכה, בינונית או גבוהה",
+  "רשימת מידע חסר וסתירות בין סעיפים",
+  "שאלות מרוכזות לבעל הדירה",
+  "קובץ Word מסודר להורדה",
 ];
 
-/* ------------------------------------------------------------------ */
-/* Helpers                                                              */
-/* ------------------------------------------------------------------ */
+export default async function Page({ searchParams }: { searchParams: Promise<{ candidate?: string }> }) {
+  const user = await requireUser();
+  const { candidate: wanted } = await searchParams;
+  const [rows, candidates] = await Promise.all([
+    prisma.contractAnalysis.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 50, include: { candidate: { include: { apartment: { select: { address: true } } } } } }),
+    prisma.candidate.findMany({ where: { userId: user.id, archivedAt: null }, orderBy: { updatedAt: "desc" }, include: { apartment: { select: { address: true } } } }),
+  ]);
+  const analysed = new Set(rows.filter((r) => r.state === "done" && r.candidateId).map((r) => r.candidateId));
+  const waiting = candidates.filter((c) => c.status === "CONTRACT_RECEIVED" && !analysed.has(c.id));
+  const options = candidates
+    .map((c) => ({ id: c.id, address: c.apartment.address, waiting: c.status === "CONTRACT_RECEIVED" }))
+    .sort((a, b) => Number(b.waiting) - Number(a.waiting));
+  const preselect = options.find((o) => o.id === wanted)?.id ?? (waiting.length === 1 ? waiting[0].id : null);
 
-function ScoreRing({ value }: { value: number }) {
-  const r = 34;
-  const c = 2 * Math.PI * r;
-  const dash = (value / 100) * c;
-  return (
-    <div className="relative grid h-24 w-24 shrink-0 place-items-center" aria-label={`רמת ביטחון ${value}%`} role="img">
-      <svg viewBox="0 0 80 80" className="absolute inset-0 h-full w-full -rotate-90">
-        <circle cx="40" cy="40" r={r} fill="none" stroke="#dbe6df" strokeWidth="8" />
-        <circle cx="40" cy="40" r={r} fill="none" stroke="#2f8a6e" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${dash} ${c - dash}`} />
-      </svg>
-      <span className="text-2xl font-bold text-forest-800 ltr">{value}%</span>
-    </div>
-  );
-}
+  const done = rows.filter((r) => r.state === "done");
+  const reports = done.map((r) => parseReport(r.report));
+  const highRows = reports.reduce((n, r) => n + (r?.counts.high ?? 0), 0);
+  const pendingFollowups = done.filter((r) => { const f = parseFollowup(r.followup); return f && !f.sentAt; }).length;
+  const noKey = !process.env.ANTHROPIC_API_KEY;
 
-function ClauseRow({ icon, title, status, text }: { icon: ReactNode; title: string; status: Status; text: string }) {
-  const m = STATUS_META[status];
-  return (
-    <div className="flex flex-col gap-3 rounded-xl border border-ivory-300 bg-white px-4 py-3 sm:flex-row sm:items-center">
-      <div className="flex w-full shrink-0 items-center gap-2 sm:w-40">
-        <span className="grid h-9 w-9 place-items-center rounded-xl bg-forest-100 text-forest-700">{icon}</span>
-        <span className="font-semibold text-ink-900">{title}</span>
-      </div>
-      <Badge tone={m.tone} className="w-fit shrink-0">{m.icon} {m.label}</Badge>
-      <p className="flex-1 text-sm leading-relaxed text-ink-700">{text}</p>
-      <button type="button" disabled aria-label="הרחבה (בקרוב)" className="hidden h-8 w-8 shrink-0 cursor-not-allowed place-items-center rounded-lg text-ink-300 sm:grid">
-        <ChevronDown size={16} />
-      </button>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Page                                                                 */
-/* ------------------------------------------------------------------ */
-
-export default function Page() {
   return (
     <div className="space-y-6">
       <PageHeader
         title="ניתוח חוזים"
-        subtitle="העלו חוזה שכירות וקבלו סיכום בשפה פשוטה, סעיפים שכדאי לשים לב אליהם והמלצות למשא ומתן."
+        subtitle="מעלים חוזה שכירות ומקבלים דוח מסודר: מה כתוב בכל נושא, למה כדאי לשים לב ומה לשאול את בעל הדירה."
         icon={<FileText size={26} />}
         actions={<Badge tone="amber"><Scale size={12} /> אינו ייעוץ משפטי</Badge>}
       />
 
-      <ComingSoonBanner text="מודול ניתוח החוזים מוצג כאן כתצוגה חזותית בלבד ויפותח על ידי חבר צוות אחר. העמוד אינו מקבל קבצים, אינו מנתח חוזים ואינו שומר מידע — התוצאות המוצגות הן דוגמה להמחשה בלבד." />
+      <ActiveBanner text="העלאת חוזה מפעילה ניתוח אמיתי ומפיקה דוח Word להורדה. הדוח ממתין לבדיקה שלכם ואינו ייעוץ משפטי. האתר אינו פונה לבעל הדירה: את השאלות אתם שולחים בעצמכם." />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="חוזים שנותחו" value={done.length} hint={done.length ? `האחרון ${fmtDate(done[0].createdAt, "d בMMM")}` : "עדיין לא נותח חוזה"} icon={<FileSearch size={22} />} tone="green" />
+        <StatCard label="שורות ברמת תשומת לב גבוהה" value={highRows} hint="בכל החוזים שנותחו" icon={<AlertTriangle size={22} />} tone="amber" />
+        <StatCard label="דירות שממתינות לניתוח" value={waiting.length} hint={'בשלב "התקבל חוזה", בלי ניתוח'} icon={<Clock size={22} />} tone="blue" />
+        <StatCard label="הודעות המשך שממתינות לשליחה" value={pendingFollowups} hint="שאלות שאישרתם וטרם סומנו כנשלחו" icon={<Send size={22} />} tone="violet" />
+      </div>
 
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Upload + what you get — right column in RTL */}
-        <aside className="space-y-5 lg:col-span-3">
+        <aside className="space-y-5 lg:col-span-4">
           <Card className="fade-up">
             <CardBody className="pt-5">
-              <div className="relative flex flex-col items-center rounded-2xl border-2 border-dashed border-sage-300 bg-ivory-50 px-4 py-8 text-center opacity-80" aria-disabled="true">
-                <ComingSoon className="absolute left-3 top-3" />
-                <span className="grid h-14 w-14 place-items-center rounded-full bg-forest-100 text-forest-700">
-                  <UploadCloud size={28} />
-                </span>
-                <p className="mt-4 text-lg font-semibold text-ink-900">העלאת חוזה שכירות</p>
-                <p className="mt-1 text-sm text-ink-500">גררו קובץ לכאן או לחצו לבחירה</p>
-                <Button disabled className="mt-5"><FolderOpen size={16} /> בחר קובץ</Button>
-                <p className="mt-3 text-xs text-ink-500">תומך בקובצי PDF (עד <span className="ltr">20MB</span>)</p>
-              </div>
-              <p className="mt-3 text-xs text-ink-500">ההעלאה אינה פעילה בתצוגה זו. שום קובץ אינו נשלח או נשמר.</p>
+              <UploadPanel candidates={options} defaultCandidateId={preselect} maxBytes={CONTRACT_MAX_BYTES} disabledReason={noKey ? "בסביבה הזאת לא הוגדר מפתח AI, ולכן אי אפשר לנתח חוזים." : null} />
             </CardBody>
           </Card>
 
           <Card className="fade-up border-forest-200 bg-forest-50">
-            <CardHeader title="מה תקבלו?" icon={<Info size={20} />} />
+            <CardHeader title="מה מקבלים?" icon={<Info size={20} />} />
             <CardBody>
               <ul className="space-y-2.5 text-sm text-ink-700">
                 {DELIVERABLES.map((d) => (
-                  <li key={d} className="flex items-start gap-2">
-                    <Check size={16} className="mt-0.5 shrink-0 text-forest-600" />
-                    <span>{d}</span>
-                  </li>
+                  <li key={d} className="flex items-start gap-2"><Check size={16} className="mt-0.5 shrink-0 text-forest-600" /><span>{d}</span></li>
                 ))}
               </ul>
             </CardBody>
           </Card>
-
-          <Card className="fade-up">
-            <CardHeader title="חיבור ל-CRM" subtitle="נקודת החיבור למודול העתידי" icon={<Webhook size={20} />} />
-            <CardBody className="space-y-2 text-sm text-ink-700">
-              <p>
-                כאשר מועמדות ב-CRM מגיעה לסטטוס <Badge tone="green">התקבל חוזה</Badge> המערכת חושפת נקודת קצה עבור מודול זה:
-              </p>
-              <code className="ltr block rounded-lg border border-ivory-300 bg-ivory-100 px-3 py-2 text-xs text-forest-900" dir="ltr">
-                POST /api/hooks/contract-received
-              </code>
-              <p className="text-xs text-ink-500">מודול ניתוח החוזים יוכל להאזין לאירוע זה ולהציע ניתוח לחוזה שהתקבל.</p>
-            </CardBody>
-          </Card>
         </aside>
 
-        {/* Analysis results — center column */}
-        <section className="lg:col-span-6">
-          <Card className="fade-up">
-            <CardHeader
-              title="תוצאות הניתוח"
-              subtitle="חוזה שכירות — רגר 12, באר שבע"
-              icon={<Sparkles size={20} />}
-              action={
-                <div className="flex items-center gap-2">
-                  <Button variant="secondary" size="sm" disabled><Download size={14} /> הורדת דוח</Button>
-                  <Button variant="secondary" size="sm" disabled><Share2 size={14} /> שיתוף</Button>
-                </div>
-              }
-            />
-            <CardBody className="space-y-5">
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                <AlertTriangle size={14} />
-                <span className="font-semibold">דוגמה להמחשה — אינו ייעוץ משפטי.</span>
-                <span>לא בוצע ניתוח של חוזה אמיתי; התוכן להלן נכתב מראש לצורכי תצוגה בלבד.</span>
-              </div>
-
-              {/* Summary */}
-              <div className="flex flex-col gap-4 rounded-2xl bg-forest-50 p-5 sm:flex-row sm:items-center">
-                <ScoreRing value={72} />
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="flex items-center gap-2 text-lg font-semibold text-ink-900">
-                      <FileText size={18} className="text-forest-700" /> סיכום כללי
-                    </h3>
-                    <Badge tone="neutral">דוגמה</Badge>
-                  </div>
-                  <p className="mt-1 text-sm leading-relaxed text-ink-700">
-                    החוזה נראה סביר ברובו, עם כמה סעיפים שכדאי לשים לב אליהם — בעיקר בנוגע ליציאה מוקדמת ולאחריות על תיקונים.
-                  </p>
-                  <p className="mt-2 text-xs text-ink-500">רמת ביטחון: <span className="ltr">72%</span></p>
-                </div>
-              </div>
-
-              {/* Clauses */}
-              <div>
-                <h3 className="mb-3 text-base font-semibold text-ink-900">ניתוח סעיפים מרכזיים</h3>
-                <div className="space-y-2.5">
-                  {CLAUSES.map((c) => (
-                    <ClauseRow key={c.title} {...c} />
-                  ))}
-                </div>
-              </div>
-
-              {/* Recommendations */}
-              <div className="rounded-2xl border border-ivory-300 bg-ivory-50 p-5">
-                <h3 className="mb-3 flex items-center gap-2 text-base font-semibold text-ink-900">
-                  <Lightbulb size={18} className="text-amber-500" /> המלצות לדוגמה
-                </h3>
-                <ul className="space-y-2 text-sm text-ink-700">
-                  {RECOMMENDATIONS.map((r) => (
-                    <li key={r} className="flex items-start gap-2">
-                      <Check size={16} className="mt-0.5 shrink-0 text-forest-600" />
-                      <span>{r}</span>
-                    </li>
+        <section className="space-y-5 lg:col-span-8">
+          {waiting.length > 0 && (
+            <Card className="fade-up border-amber-200 bg-amber-50">
+              <CardBody className="pt-5">
+                <p className="text-sm font-semibold text-amber-900">דירות שהתקבל להן חוזה ועדיין לא נותח</p>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {waiting.map((c) => (
+                    <li key={c.id}><Link prefetch={false} href={`/contracts?candidate=${c.id}`} className="inline-flex h-8 items-center rounded-xl border border-amber-200 bg-white px-3 text-sm font-medium text-amber-900 hover:bg-amber-100">{c.apartment.address}</Link></li>
                   ))}
                 </ul>
-              </div>
+                <p className="mt-2 text-xs text-amber-900">לחיצה על דירה בוחרת אותה בטופס ההעלאה. את קובץ החוזה מעלים ידנית.</p>
+              </CardBody>
+            </Card>
+          )}
 
-              <p className="flex items-start gap-2 rounded-xl border border-ivory-300 bg-white px-3 py-2 text-xs text-ink-500">
-                <Scale size={14} className="mt-0.5 shrink-0" />
-                <span>
-                  <strong className="text-ink-700">הבהרה:</strong> המערכת אינה מבצעת ניתוח משפטי ואינה מחליפה ייעוץ של עורך דין. גם לאחר השלמת המודול, התוצאות יהיו עזר להבנה בלבד.
-                </span>
-              </p>
+          <Card className="fade-up">
+            <CardHeader title={<span className="flex items-center gap-2">חוזים שנותחו <Badge tone="dark">{rows.length}</Badge></span>} subtitle="כל ניתוח נשמר כאן עד שתמחקו אותו. קובץ החוזה עצמו אינו נשמר." icon={<Clock size={20} />} />
+            <CardBody>
+              {rows.length === 0 ? (
+                <EmptyState icon={<FileText size={28} />} title="עדיין לא נותח חוזה" body="העלו קובץ PDF של חוזה שכירות, והדוח יופיע כאן בתוך כדקה." />
+              ) : (
+                <ul className="space-y-2">
+                  {rows.map((r) => {
+                    const report = r.state === "done" ? parseReport(r.report) : null;
+                    const followup = parseFollowup(r.followup);
+                    return (
+                      <li key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-ivory-300 bg-white px-3 py-3">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-red-50 text-red-600"><FileText size={18} /></span>
+                        <Link prefetch={false} href={`/contracts/${r.id}`} className="min-w-0 flex-1 basis-56 hover:underline">
+                          <span className="block truncate text-sm font-semibold text-ink-900" dir="auto">{r.fileName}</span>
+                          <span className="block text-xs text-ink-500">{fmtDate(r.createdAt)}{r.candidate ? ` · ${r.candidate.apartment.address}` : ""}{r.pageCount ? ` · ${r.pageCount} עמודים` : ""}</span>
+                        </Link>
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          {report ? (
+                            <>
+                              <Badge tone="red">{LEVEL_HE.high} <span className="ltr">{report.counts.high}</span></Badge>
+                              <Badge tone="amber">{LEVEL_HE.medium} <span className="ltr">{report.counts.medium}</span></Badge>
+                              <Badge tone="green">{LEVEL_HE.low} <span className="ltr">{report.counts.low}</span></Badge>
+                              {r.partial && <Badge tone="amber">ניתוח חלקי</Badge>}
+                              {followup && <Badge tone="blue">{followup.sentAt ? "השאלות נשלחו" : "הודעה ממתינה"}</Badge>}
+                            </>
+                          ) : (
+                            <Badge tone={r.state === "failed" ? "red" : "amber"}>{STATE_HE[r.state] ?? r.state}</Badge>
+                          )}
+                        </span>
+                        {report && (
+                          <a href={`/api/contracts/${r.id}/report`} download aria-label={`הורדת דוח Word של ${r.fileName}`} className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-ivory-300 bg-white px-3 text-sm font-medium text-forest-800 hover:bg-ivory-50"><Download size={14} /> Word</a>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </CardBody>
           </Card>
         </section>
-
-        {/* Recent contracts — left column */}
-        <aside className="lg:col-span-3">
-          <Card className="fade-up">
-            <CardHeader title="חוזים אחרונים" subtitle="רשימה לדוגמה" icon={<Clock size={20} />} action={<Badge tone="neutral">דוגמה</Badge>} />
-            <CardBody className="space-y-2">
-              {RECENT.map((r, i) => (
-                <button
-                  key={r.name}
-                  type="button"
-                  disabled
-                  aria-disabled="true"
-                  className={
-                    "flex w-full cursor-not-allowed items-center gap-3 rounded-xl border px-3 py-3 text-right " +
-                    (i === 0 ? "border-forest-200 bg-forest-50" : "border-ivory-300 bg-white")
-                  }
-                >
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-red-50 text-red-600">
-                    <FileText size={18} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-ink-900">{r.name}</span>
-                    <span className="block text-xs text-ink-500">{r.date}</span>
-                  </span>
-                  {r.state === "done" ? <Badge tone="green">נותח</Badge> : <Badge tone="amber">בניתוח</Badge>}
-                </button>
-              ))}
-              <Button variant="secondary" disabled className="mt-2 w-full">צפה בכל החוזים <ComingSoon /></Button>
-            </CardBody>
-          </Card>
-        </aside>
       </div>
+
+      <Card className="fade-up">
+        <CardHeader icon={<ListChecks size={20} />} title="איך נוצר הדוח" subtitle="שבע תחנות. רק באחת מהן מעורב מודל, וכל השאר הן כללים קבועים בקוד או החלטה שלכם." />
+        <CardBody>
+          <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="rounded-xl border border-ivory-300 bg-ivory-50 p-3">
+                <p className="flex items-center gap-2 text-sm font-semibold text-ink-900">
+                  <span className="ltr grid h-6 w-6 place-items-center rounded-full bg-forest-800 text-xs font-bold text-white">{i + 1}</span>
+                  {s.title}
+                  <Badge tone={s.by === "AI" ? "violet" : s.by === "אתם" ? "amber" : "green"} className="mr-auto">{s.by}</Badge>
+                </p>
+                <p className="mt-1.5 text-xs leading-relaxed text-ink-700">{s.body}</p>
+              </li>
+            ))}
+          </ol>
+          <details className="mt-4 text-sm">
+            <summary className="cursor-pointer font-semibold text-ink-900">{TOPICS.length} נושאי הבדיקה הקבועים</summary>
+            <ol className="mt-2 grid list-inside list-decimal gap-x-6 gap-y-1 text-ink-700 sm:grid-cols-2 lg:grid-cols-3">
+              {TOPICS.map((t) => <li key={t.key}>{t.he}</li>)}
+            </ol>
+          </details>
+        </CardBody>
+      </Card>
     </div>
   );
 }

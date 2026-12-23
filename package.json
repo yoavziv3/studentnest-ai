@@ -32,6 +32,7 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "date-fns-tz": "^3.2.0",
+    "fflate": "^0.8.4",
     "leaflet": "^1.9.4",
     "libphonenumber-js": "^1.13.17",
     "lucide-react": "^1.77.0",
@@ -40,6 +41,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tailwind-merge": "^3.7.1",
+    "unpdf": "^3.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -23,6 +23,7 @@ model User {
   ingestionRuns IngestionRun[]
   listingLeads  ListingLead[]
   searchPreference SearchPreference?
+  contractAnalyses ContractAnalysis[]
 }
 
 model Session {
@@ -75,6 +76,7 @@ model Candidate {
   auditEvents   AuditEvent[]
   analyses      AnalysisRun[]
   proposals     Proposal[]
+  contractAnalyses ContractAnalysis[]
 
   @@unique([userId, apartmentId])
   @@index([userId, status])
@@ -304,4 +306,31 @@ model SearchPreference {
   alertThreshold     Int      @default(80)
   alertEmail         String?
   updatedAt          DateTime @updatedAt
+}
+
+/// Process 4 (lease contract analysis): one row per analysed contract. The PDF itself is not kept;
+/// only the report built from it, which the page shows and the DOCX file is generated from.
+model ContractAnalysis {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  candidateId   String?  // the apartment card this contract belongs to, when the student chose one
+  candidate     Candidate? @relation(fields: [candidateId], references: [id], onDelete: SetNull)
+  fileName      String
+  fileSize      Int
+  pageCount     Int      @default(0)
+  state         String   // done | unreadable | not_a_lease | failed
+  partial       Boolean  @default(false)
+  report        String?  // JSON: ContractReport (lib/contracts/schema.ts)
+  failure       String?  // why there is no report, in Hebrew
+  modelVersion  String
+  promptVersion String
+  latencyMs     Int      @default(0)
+  inputTokens   Int?
+  outputTokens  Int?
+  followup      String?  // JSON: the follow-up message to the landlord that the student approved (lib/contracts/followup.ts)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId, createdAt])
 }

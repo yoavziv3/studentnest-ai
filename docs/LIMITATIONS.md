@@ -8,7 +8,8 @@
 - Relative dates are resolved by the model; ambiguous ones are flagged for review rather than parsed by code.
 - Single-contact assumption per candidate for display (multiple contacts are supported for linking).
 - SQLite is single-writer; fine for a demo/course, not for many concurrent users.
-- Placeholders are static: no map provider, no contract analysis, no outbound messaging.
+- No outbound messaging: every message to a landlord is sent by the student.
+- Contract analysis: one PDF per run, up to 10 MB and 40 pages. A scanned PDF has no text the code can read, so its quotes are shown as "not compared" instead of verified. The PDF itself is not stored. The report is not legal advice. See `docs/CONTRACTS.md`.
 
 ## Failure cases handled
 | Case | Behaviour |

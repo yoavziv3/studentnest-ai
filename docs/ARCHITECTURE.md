@@ -9,7 +9,8 @@ app/
     page.tsx                 סקירה כללית — live CRM counts, tasks, notifications, activity
     apartments/              הדירות שלי — Kanban (dnd-kit) / list / detail (timeline, proposals, tasks, notes)
     settings/                הגדרות וחיבורים — connections, per-chat allowlist, review queue, run log
-    discover|assistant|contracts   placeholders (disabled controls, «בקרוב»)
+    discover|assistant             apartment search and the personal assistant
+    contracts/                 ניתוח חוזים — upload, list of analyses, one report page (docs/CONTRACTS.md)
   api/                       JSON endpoints (see docs/API.md)
 components/ui, layout, crm   design system + CRM widgets
 lib/
@@ -18,6 +19,7 @@ lib/
   crm/       status enum + Hebrew labels + transition rules, service (status change, tasks, proposals, audit), phone/email normalization
   ai/        Zod extraction schema, versioned prompt, analyzer (live Claude via messages.parse, or MOCK recorded fixtures)
   integrations/  IMessageProvider, MockProvider, CirclesWhatsAppProvider, GmailProvider, InstinctBridge (unsupported), secrets (AES-GCM)
+  contracts/ process 4: PDF text, prompt + schema, quote verification, level rules, DOCX, follow-up message
   ingestion/ pipeline: fetch → dedupe → link → store → analyze → validate → rules → tasks/proposals → audit → run log
   actions.ts server actions used by the UI
 fixtures/   whatsapp/, gmail/ (inputs) · ai/ (recorded MOCK outputs keyed by message id)

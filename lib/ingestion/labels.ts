@@ -10,6 +10,7 @@ export const PROVIDER_LABEL_HE: Record<string, string> = {
   listings: "איתור דירות",
   listings_ai: "איתור דירות (AI)",
   listings_sheet: "איתור דירות (גיליון)",
+  contracts: "ניתוח חוזה (AI)",
 };
 
 export const providerLabelHe = (provider: string) => PROVIDER_LABEL_HE[provider] ?? provider;

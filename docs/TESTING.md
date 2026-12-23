@@ -35,7 +35,10 @@ counts are recorded).
 3. Detail: add note, add/edit/complete/dismiss task, set viewing time, approve/reject a proposal, archive.
 4. הגדרות: run WhatsApp demo sync, then Gmail demo sync; check the review queue shows the unknown number and
    that linking it to an apartment works; verify "Live/Demo/Disconnected" badges.
-5. Placeholders (חיפוש דירות / העוזר האישי / ניתוח חוזים): all controls disabled and labelled «בקרוב».
+5. ניתוח חוזים: upload each PDF in `fixtures/contracts/` (balanced, burdensome, missing/contradicting). Check that
+   every one of the 15 topics has a row, that quotes are marked verified, that 2027–2028 dates are not marked
+   "לא ניתן לאימות", that contract 3 is marked partial with two contradictions, that the DOCX downloads and
+   opens right-to-left, and that approved questions reach the apartment card as a task.
 6. Mobile width: nav collapses to a scrollable tab strip; board scrolls horizontally.
 
 Verified on 2026-11-22 in the built-in browser at 1440×900 and 375×812.

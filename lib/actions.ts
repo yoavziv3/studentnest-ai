@@ -410,3 +410,57 @@ export async function changeEmailAction(input: { password: string; email: string
   if ("ok" in r) revalidatePath("/settings");
   return r;
 }
+
+/* ---------- Process 4: contract analysis ---------- */
+
+const contractPaths = (analysisId: string, candidateIds: (string | null | undefined)[]) => {
+  for (const path of ["/contracts", `/contracts/${analysisId}`, "/apartments", "/"]) revalidatePath(path);
+  for (const id of candidateIds) if (id) revalidatePath(`/apartments/${id}`);
+};
+
+/** The student approves questions from a contract analysis; a follow-up message is built on the apartment card. */
+export async function prepareFollowupAction(analysisId: string, input: { questionIds: string[]; candidateId: string | null }) {
+  const user = await requireUser();
+  const { prepareFollowup } = await import("@/lib/contracts/followup");
+  const questionIds = Array.isArray(input?.questionIds) ? input.questionIds.map(String).slice(0, 100) : [];
+  const candidateId = input?.candidateId ? String(input.candidateId) : null;
+  const r = await prepareFollowup(user.id, String(analysisId), { questionIds, candidateId });
+  contractPaths(analysisId, [candidateId]);
+  return r;
+}
+
+export async function saveFollowupTextAction(analysisId: string, text: string) {
+  const user = await requireUser();
+  const { saveFollowupText } = await import("@/lib/contracts/followup");
+  const r = await saveFollowupText(user.id, String(analysisId), String(text ?? ""));
+  contractPaths(analysisId, []);
+  return r;
+}
+
+/** The site sends nothing: the student marks the message as sent after sending it themself. */
+export async function setFollowupSentAction(analysisId: string, sent: boolean) {
+  const user = await requireUser();
+  const { setFollowupSent } = await import("@/lib/contracts/followup");
+  const row = await prisma.contractAnalysis.findFirst({ where: { id: String(analysisId), userId: user.id }, select: { candidateId: true } });
+  const r = await setFollowupSent(user.id, String(analysisId), sent === true);
+  contractPaths(analysisId, [row?.candidateId]);
+  return r;
+}
+
+export async function discardFollowupAction(analysisId: string) {
+  const user = await requireUser();
+  const { discardFollowup } = await import("@/lib/contracts/followup");
+  const row = await prisma.contractAnalysis.findFirst({ where: { id: String(analysisId), userId: user.id }, select: { candidateId: true } });
+  const r = await discardFollowup(user.id, String(analysisId));
+  contractPaths(analysisId, [row?.candidateId]);
+  return r;
+}
+
+export async function deleteAnalysisAction(analysisId: string) {
+  const user = await requireUser();
+  const { deleteAnalysis } = await import("@/lib/contracts/followup");
+  const row = await prisma.contractAnalysis.findFirst({ where: { id: String(analysisId), userId: user.id }, select: { candidateId: true } });
+  const r = await deleteAnalysis(user.id, String(analysisId));
+  contractPaths(analysisId, [row?.candidateId]);
+  return r;
+}
