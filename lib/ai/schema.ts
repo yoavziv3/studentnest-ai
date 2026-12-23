@@ -42,6 +42,18 @@ export const FACT_FIELDS = [
   "other",
 ] as const;
 
+export const FACT_LABELS_HE: Record<(typeof FACT_FIELDS)[number], string> = {
+  viewing_time: "מועד סיור",
+  monthly_rent: "שכר דירה",
+  deposit: "פיקדון",
+  extra_charges: "תשלומים נוספים",
+  availability_date: "תאריך כניסה",
+  availability: "זמינות",
+  contract_length_months: "משך החוזה בחודשים",
+  furnished: "ריהוט",
+  other: "פרט נוסף",
+};
+
 export const FactSchema = z.object({
   field: z.enum(FACT_FIELDS),
   value: z.string().describe("The extracted value as text. Dates/times as ISO 8601 with +02:00/+03:00 offset when a specific time is mentioned."),

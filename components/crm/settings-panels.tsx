@@ -195,7 +195,7 @@ export function ListingsKeyPanel({ hasKey, lastReportAt }: { hasKey: boolean; la
 export interface SheetStatus { at: string; rows: number; created: number; invalid: number; error: string | null }
 
 /** Which Google Sheet the site reads listings from. The sheet is only read (CSV export of a view-by-link sheet). */
-export function ListingsSheetPanel({ sheetUrl, status }: { sheetUrl: string | null; status: SheetStatus | null }) {
+export function ListingsSheetPanel({ sheetUrl, status, feedsAll }: { sheetUrl: string | null; status: SheetStatus | null; feedsAll: boolean }) {
   const [pending, start] = useTransition();
   const [url, setUrl] = useState(sheetUrl ?? "");
   const [msg, setMsg] = useState<string | null>(null);
@@ -204,7 +204,7 @@ export function ListingsSheetPanel({ sheetUrl, status }: { sheetUrl: string | nu
   return (
     <div className="space-y-3 text-sm border-t border-ivory-200 pt-4">
       <p className="font-medium text-ink-900">קריאה שוטפת מגיליון Google Sheets</p>
-      <p className="text-ink-700">האתר קורא את גיליון מאגר הדירות כל כמה דקות ומוסיף ל«דירות חדשות» כל שורה שעוד לא קיימת. הגיליון צריך להיות פתוח לצפייה לכל מי שיש לו את הקישור. האתר רק קורא ממנו.</p>
+      <p className="text-ink-700">האתר קורא את גיליון מאגר הדירות כל כמה דקות ומוסיף ל«דירות חדשות» כל שורה שעוד לא קיימת. הגיליון צריך להיות פתוח לצפייה לכל מי שיש לו את הקישור. האתר רק קורא ממנו. {feedsAll ? "אתם בעלי האתר, ולכן הדירות מהגיליון ומ-Make נכנסות למאגר המשותף ומגיעות לכל החשבונות." : "הדירות מהגיליון שתחברו כאן יופיעו רק בחשבון שלכם. את המאגר המשותף אתם מקבלים בלי לחבר דבר."}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Input className="ltr flex-1 min-w-[16rem]" placeholder="https://docs.google.com/spreadsheets/d/…" value={url} onChange={(e) => setUrl(e.target.value)} />
         <Button size="sm" disabled={pending || url.trim() === (sheetUrl ?? "")} onClick={() => start(async () => { const r = await saveListingsSheetAction(url); setMsg("error" in r && r.error ? r.error : report("sync" in r ? r.sync : null)); })}>שמירה</Button>

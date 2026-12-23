@@ -4,7 +4,7 @@ import type { LeadView } from "@/lib/listings/view";
 import type { Outreach, Status } from "@/lib/listings/outreach-rules";
 
 const lead = (id: string, outreach: Outreach | undefined, state: LeadView["state"] = "new"): LeadView => ({
-  id, outreach, state, candidateId: state === "added" ? `c-${id}` : null, source: null, sourceUrl: null, address: `רחוב ${id}`, city: "באר שבע",
+  id, outreach, state, candidateId: state === "added" ? `c-${id}` : null, shared: false, source: null, sourceUrl: null, address: `רחוב ${id}`, city: "באר שבע",
   monthlyRent: 2400, roomCount: 3, sqm: null, furnished: null, petsAllowed: null, shelter: null, brokerageFee: null, distanceMinutes: null,
   lat: null, lng: null, distanceKm: null, geoPending: false, contactName: null, contactPhone: null, phoneRecognized: false, tags: [],
   description: null, createdAt: "2026-12-01T10:00:00.000Z", matchScore: outreach?.score ?? null, matchDetail: null,

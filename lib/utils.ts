@@ -30,15 +30,33 @@ export function fmtMoney(n: number | null | undefined): string {
   return `₪${n.toLocaleString("he-IL")}`;
 }
 
-export function relativeHe(d: Date | string): string {
+/** Calendar day in Israel, as a day number, so two dates can be subtracted. */
+const dayNumber = (d: Date) => Math.round(Date.parse(`${fmtDate(d, "yyyy-MM-dd")}T00:00:00Z`) / 86_400_000);
+
+export function relativeHe(d: Date | string, now: Date = new Date()): string {
   const date = typeof d === "string" ? new Date(d) : d;
-  const diff = Date.now() - date.getTime();
-  const m = Math.round(diff / 60000);
+  const m = Math.round((now.getTime() - date.getTime()) / 60000);
   if (m < 1) return "עכשיו";
+  if (m === 1) return "לפני דקה";
   if (m < 60) return `לפני ${m} דק׳`;
   const h = Math.round(m / 60);
-  if (h < 24) return `לפני ${h} שע׳`;
-  const dd = Math.round(h / 24);
-  if (dd < 7) return `לפני ${dd} ימים`;
+  if (h === 1) return "לפני שעה";
+  if (h === 2) return "לפני שעתיים";
+  // From a day on, count calendar days in Israel: "yesterday" is a date, not a number of hours.
+  const days = dayNumber(now) - dayNumber(date);
+  if (h < 24 || days < 1) return `לפני ${h} שע׳`;
+  if (days === 1) return "אתמול";
+  if (days === 2) return "לפני יומיים";
+  if (days < 7) return `לפני ${days} ימים`;
   return fmtDate(date, "d.M.yyyy");
+}
+
+/** Replace machine timestamps inside a sentence (2026-12-03T18:00:00+02:00) with a readable Israel time. */
+export function readableDates(text: string): string {
+  return text.replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?/g, (iso, offset?: string) => {
+    // Without an offset the time is already Israel wall time, so it is only rearranged, never shifted.
+    const [y, mo, d, hm] = [iso.slice(0, 4), iso.slice(5, 7), iso.slice(8, 10), iso.slice(11, 16)];
+    if (!offset) return `${Number(d)}.${Number(mo)}.${y} בשעה ${hm}`;
+    return fmtDate(iso, "d.M.yyyy בשעה HH:mm") || iso;
+  });
 }

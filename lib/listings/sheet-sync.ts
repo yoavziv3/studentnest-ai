@@ -1,5 +1,6 @@
 import { prisma, parseJson } from "@/lib/db";
 import { intakeListing, leadDedupeKey, ListingExtractionSchema } from "@/lib/listings/intake";
+import { pullShared, shareListing, siteOwnerId } from "@/lib/listings/shared";
 
 /**
  * Continuous read of the discovery process's Google Sheet ("StudentNest - Apartments Database").
@@ -95,6 +96,7 @@ export async function setSheetConfig(userId: string, ref: SheetRef | null): Prom
 /**
  * Read the sheet and store rows that are not leads yet. Without `force` it runs at most once per
  * SHEET_SYNC_MIN_INTERVAL_MS, so it is safe to call from page loads and from the Mac agent's reports.
+ * The site owner's sheet also feeds the shared bank, from which every account gets its copy.
  * Never throws: a failure is recorded on the connection and shown on the Settings page.
  */
 export async function syncSheet(userId: string, opts: { force?: boolean; fetchImpl?: typeof fetch } = {}): Promise<SheetSyncResult> {
@@ -114,6 +116,9 @@ export async function syncSheet(userId: string, opts: { force?: boolean; fetchIm
     const cols = (header ?? []).map((h) => h.trim().toLowerCase());
     if (!cols.includes("address")) throw new Error("בגיליון חסרה עמודת address");
     const known = new Set((await prisma.listingLead.findMany({ where: { userId }, select: { dedupeKey: true } })).map((l) => l.dedupeKey));
+    const shares = (await siteOwnerId()) === userId;
+    const banked = new Set(shares ? (await prisma.sharedListing.findMany({ select: { dedupeKey: true } })).map((l) => l.dedupeKey) : []);
+    let shared = 0;
     for (const row of rows.slice(0, MAX_ROWS)) {
       const listing = rowToListing(cols, row);
       if (!listing.address) continue; // a row without an address is not a listing
@@ -121,9 +126,13 @@ export async function syncSheet(userId: string, opts: { force?: boolean; fetchIm
       const parsed = ListingExtractionSchema.safeParse(listing);
       if (!parsed.success) { status.invalid++; continue; }
       const key = leadDedupeKey(parsed.data);
-      if (known.has(key)) continue;
-      if (status.created >= MAX_NEW_PER_RUN) continue; // the rest is picked up by the next run
-      const r = await intakeListing(userId, listing, { geocode: false });
+      const toBank = shares && !banked.has(key);
+      if (known.has(key) && !toBank) continue;
+      if (status.created >= MAX_NEW_PER_RUN || shared >= MAX_NEW_PER_RUN) continue; // the rest is picked up by the next run
+      let bankRow;
+      if (toBank) { bankRow = (await shareListing(userId, parsed.data, "sheet")).row; banked.add(key); shared++; }
+      if (known.has(key)) continue; // the account had it before the bank existed
+      const r = await intakeListing(userId, listing, { geocode: false, shared: bankRow });
       if (r.ok && r.created) status.created++;
       known.add(key);
     }
@@ -140,4 +149,16 @@ export async function syncSheet(userId: string, opts: { force?: boolean; fetchIm
     },
   });
   return { ran: true, ...status };
+}
+
+/**
+ * Everything a page needs before it lists apartments: new rows of the owner's sheet (whoever visits; one read
+ * every few minutes at most), new rows of this account's own sheet if it has one, and this account's copies
+ * of the shared listings.
+ */
+export async function refreshListings(userId: string): Promise<void> {
+  const owner = await siteOwnerId();
+  if (owner && owner !== userId) await syncSheet(owner);
+  await syncSheet(userId);
+  await pullShared(userId);
 }

@@ -21,7 +21,7 @@ export function AddCandidateModal({ open, onClose, candidateId, defaults }: { op
           if (r && "error" in r && r.error) setError(r.error);
           else onClose();
         })}
-        className="grid gap-4 sm:grid-cols-2"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2"
       >
         <div className="sm:col-span-2"><Field label="כתובת *"><Input name="address" required defaultValue={d.address} placeholder="למשל: רחוב רגר 12" /></Field></div>
         <Field label="שכונה"><Input name="neighborhood" defaultValue={d.neighborhood ?? ""} placeholder="שכונה ד׳" /></Field>

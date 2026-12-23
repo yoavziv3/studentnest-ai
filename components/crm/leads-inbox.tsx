@@ -29,7 +29,7 @@ export function LeadsInbox({ leads, total }: { leads: LeadView[]; total: number 
       <CardHeader icon={<Inbox size={20} />} title={<span className="flex items-center gap-2">דירות חדשות <Badge tone="dark">{total}</Badge></span>} subtitle={<>{total > leads.length ? `${leads.length} המודעות החדשות עם ציון ההתאמה הגבוה ביותר, מתוך ${total}.` : "מודעות שהגיעו מתהליך איתור הדירות."} דירה נכנסת ללוח רק אחרי שבחרתם להוסיף אותה למעקב. <a href="/discover" className="text-forest-700 underline">{total > leads.length ? `לכל ${total} המודעות בחיפוש דירות` : "לחיפוש דירות"}</a></>} />
       <CardBody>
         {error && <p className="mb-3 rounded-xl bg-red-50 border border-red-100 px-3 py-2 text-sm text-red-700">{error}</p>}
-        <ul className="grid gap-3 md:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {leads.map((l) => (
             <li key={l.id} className="flex flex-col rounded-xl border border-ivory-300 bg-white p-3">
               <div className="flex items-start justify-between gap-2">

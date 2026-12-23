@@ -1,3 +1,4 @@
+import { readableDates } from "@/lib/utils";
 import { prisma } from "@/lib/db";
 import { isValidStatus, STATUS_LABELS_HE, type CandidateStatus, PRE_VIEWING_STATUSES } from "./status";
 
@@ -82,7 +83,7 @@ export async function resolveProposal(opts: { userId: string; proposalId: string
       await changeStatus({ userId: opts.userId, candidateId: p.candidateId, to: payload.to, actor: "user", reason: `אישור הצעת AI: ${payload.summary_he}`, evidenceMessageId: p.evidenceMessageId });
     } else if (payload.field === "viewing_time") {
       await prisma.candidate.update({ where: { id: p.candidateId }, data: { viewingAt: new Date(payload.proposed) } });
-      await logAudit(p.candidateId, "user", "field_change", `מועד הסיור עודכן ל-${payload.proposed} (אישור הצעת AI)`, { field: "viewing_time", from: payload.current, to: payload.proposed, evidenceMessageId: p.evidenceMessageId });
+      await logAudit(p.candidateId, "user", "field_change", `מועד הסיור עודכן ל-${readableDates(payload.proposed)} (אישור הצעת AI)`, { field: "viewing_time", from: payload.current, to: payload.proposed, evidenceMessageId: p.evidenceMessageId });
     } else if (payload.field === "monthly_rent") {
       await prisma.apartment.update({ where: { id: p.candidate.apartmentId }, data: { monthlyRent: Number(payload.proposed) } });
       await logAudit(p.candidateId, "user", "field_change", `שכר הדירה עודכן ל-${payload.proposed} (אישור הצעת AI)`, { field: "monthly_rent", from: payload.current, to: payload.proposed, evidenceMessageId: p.evidenceMessageId });

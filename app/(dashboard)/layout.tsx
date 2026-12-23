@@ -1,12 +1,12 @@
 import { requireUser } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { countUnread } from "@/lib/crm/notifications";
 import { TopNav } from "@/components/layout/top-nav";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const unread = await prisma.notification.count({ where: { userId: user.id, readAt: null } });
+  const unread = await countUnread(user.id);
   return (
     <>
       <TopNav userName={user.name} unread={unread} />

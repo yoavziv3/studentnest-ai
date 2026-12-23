@@ -11,7 +11,9 @@ import { linkReasonHe, providerLabelHe } from "@/lib/ingestion/labels";
 import { INSTINCT_STATUS } from "@/lib/integrations/instinct";
 import { GmailProvider } from "@/lib/integrations/gmail";
 import { aiMode, aiModel } from "@/lib/ai/analyze";
-import { fmtDate, relativeHe } from "@/lib/utils";
+import { fmtDate, relativeHe, readableDates } from "@/lib/utils";
+import { listNotifications } from "@/lib/crm/notifications";
+import { siteOwnerId } from "@/lib/listings/shared";
 import { sheetViewUrl, type SheetRef, type SheetSyncStatus } from "@/lib/listings/sheet-sync";
 
 const PROVIDER_META: Record<string, { title: string; desc: string; icon: React.ReactNode }> = {
@@ -34,11 +36,12 @@ export default async function SettingsPage() {
     prisma.connection.findMany({ where: { userId: user.id }, include: { allowlist: { orderBy: { createdAt: "asc" } } }, orderBy: { provider: "asc" } }),
     prisma.candidate.findMany({ where: { userId: user.id, archivedAt: null }, include: { apartment: true } }),
     prisma.conversation.findMany({ where: { userId: user.id, candidateId: null, needsReview: true }, include: { messages: { orderBy: { sentAt: "desc" }, take: 1 } } }),
-    prisma.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 20 }),
+    listNotifications(user.id, 20),
     prisma.ingestionRun.findMany({ where: { userId: user.id }, orderBy: { startedAt: "desc" }, take: 8 }),
   ]);
   const candOpts = candidates.map((c) => ({ id: c.id, label: c.apartment.address }));
   const order = ["mock_whatsapp", "mac_whatsapp", "circles", "mock_gmail", "make", "gmail"];
+  const ownerId = await siteOwnerId();
   const listingsConn = connections.find((c) => c.provider === "listings");
   const listingsHealth = parseJson<{ lastReportAt?: string; sheet?: SheetSyncStatus }>(listingsConn?.health ?? null, {});
   const sheetRef = parseJson<SheetRef | null>(listingsConn?.lastSyncCursor ?? null, null);
@@ -64,7 +67,7 @@ export default async function SettingsPage() {
       : c.provider === "gmail" && !gmailConfigured ? "needs_setup" : c.provider === "circles" && !c.secretRef && !process.env.CIRCLES_API_KEY ? "disconnected" : c.state;
     return (
       <Card key={c.id} className="fade-up">
-        <CardHeader icon={meta.icon} title={<span className="flex items-center gap-2">{meta.title} <ModeBadge state={state} /></span>} subtitle={meta.desc} action={isMock || c.secretRef ? <DisconnectButton connectionId={c.id} isMock={isMock} /> : undefined} />
+        <CardHeader icon={meta.icon} title={<span className="flex flex-wrap items-center gap-2">{meta.title} <ModeBadge state={state} /></span>} subtitle={meta.desc} action={isMock || c.secretRef ? <DisconnectButton connectionId={c.id} isMock={isMock} /> : undefined} />
         <CardBody className="space-y-4">
           {c.lastError && <p className="rounded-xl bg-red-50 border border-red-100 px-3 py-2 text-sm text-red-700">{c.lastError}</p>}
           {c.provider === "circles" && (
@@ -105,13 +108,13 @@ export default async function SettingsPage() {
 
       <Card className="fade-up">
         <CardHeader icon={<ShieldCheck size={20} />} title="איך זה עובד — פרטיות והרשאות" />
-        <CardBody className="text-sm text-ink-700 grid gap-2 md:grid-cols-2">
+        <CardBody className="text-sm text-ink-700 grid grid-cols-1 gap-2 md:grid-cols-2">
           <p>• <b>הסכמה לכל שיחה בנפרד:</b> המערכת קוראת רק שיחות/כתובות שסימנתם במפורש. מספר טלפון של בעל דירה אינו הרשאה לקרוא את השיחה איתו.</p>
           <p>• <b>קריאה בלבד:</b> בגרסה זו המערכת לעולם לא שולחת הודעות — גם אם הספק מאפשר זאת.</p>
           <p>• <b>סודות בצד השרת:</b> מפתחות API ואסימוני OAuth נשמרים מוצפנים בשרת ואינם נשלחים לדפדפן.</p>
           <p>• <b>AI מציע, אתם מאשרים:</b> שינויים לא ודאיים או משמעותיים (אישור סיור, חוזה, דירה לא זמינה) ממתינים לאישורכם עם ההודעה המקורית.</p>
           <p>• <b>ניתוק ומחיקה:</b> אפשר לנתק כל חיבור ולמחוק את ההודעות שיובאו ממנו.</p>
-          <p>• <b>מצב AI:</b> {aiMode() === "live" ? <Badge tone="green"><Sparkles size={11} /> חי — {aiModel()}</Badge> : <Badge tone="amber"><FlaskConical size={11} /> דמו: לא הוגדר מפתח למודל, והתשובות מגיעות מהקלטות קבועות</Badge>}</p>
+          <p>• <b>מצב AI:</b> {aiMode() === "live" ? <Badge tone="green"><Sparkles size={11} /> חי — {aiModel()}</Badge> : <Badge tone="amber" className="whitespace-normal"><FlaskConical size={11} /> דמו: לא הוגדר מפתח למודל, והתשובות מגיעות מהקלטות קבועות</Badge>}</p>
         </CardBody>
       </Card>
 
@@ -120,12 +123,12 @@ export default async function SettingsPage() {
         <CardBody><AccountPanel email={user.email} passwordMin={PASSWORD_MIN} /></CardBody>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {inUse.map(connectionCard)}
 
         <Card className="fade-up">
-          <CardHeader icon={<Search size={20} />} title={<span className="flex items-center gap-2">איתור דירות (תהליך 1) <ModeBadge state={sheetOk || (listingsConn?.secretRef && listingsHealth.lastReportAt) ? "connected" : listingsConn?.secretRef || sheetRef?.sheetId ? "needs_setup" : "disconnected"} /></span>} subtitle="הדירות מגיעות מתהליך האיתור בשתי דרכים: קריאה שוטפת של גיליון המאגר, או שליחה ישירה מהתרחיש ב-Make. המודעות מופיעות תחת «דירות חדשות» בעמוד הדירות, וכרטיס נוצר רק כשאתם בוחרים להוסיף דירה למעקב." />
-          <CardBody className="space-y-4"><ListingsKeyPanel hasKey={Boolean(listingsConn?.secretRef)} lastReportAt={listingsHealth.lastReportAt ?? null} /><ListingsSheetPanel sheetUrl={sheetRef?.sheetId ? sheetViewUrl(sheetRef) : null} status={listingsHealth.sheet ?? null} /></CardBody>
+          <CardHeader icon={<Search size={20} />} title={<span className="flex flex-wrap items-center gap-2">איתור דירות (תהליך 1) <ModeBadge state={sheetOk || (listingsConn?.secretRef && listingsHealth.lastReportAt) ? "connected" : listingsConn?.secretRef || sheetRef?.sheetId ? "needs_setup" : "disconnected"} /></span>} subtitle="הדירות מגיעות מתהליך האיתור בשתי דרכים: קריאה שוטפת של גיליון המאגר, או שליחה ישירה מהתרחיש ב-Make. המודעות מופיעות תחת «דירות חדשות» בעמוד הדירות, וכרטיס נוצר רק כשאתם בוחרים להוסיף דירה למעקב." />
+          <CardBody className="space-y-4"><ListingsKeyPanel hasKey={Boolean(listingsConn?.secretRef)} lastReportAt={listingsHealth.lastReportAt ?? null} /><ListingsSheetPanel sheetUrl={sheetRef?.sheetId ? sheetViewUrl(sheetRef) : null} status={listingsHealth.sheet ?? null} feedsAll={ownerId === user.id} /></CardBody>
         </Card>
       </div>
 
@@ -134,10 +137,10 @@ export default async function SettingsPage() {
           <ChevronDown size={16} className="transition-transform group-open:rotate-180" /> חיבורים נוספים <span className="ltr font-normal text-ink-500">({more.length + 1})</span>
           <span className="font-normal text-ink-500">חיבורים שלא הופעלו בחשבון הזה{more.some((c) => c.provider.startsWith("mock")) ? ", וחיבורי דמו שקוראים קבצי דוגמה" : ""}</span>
         </summary>
-        <div className="grid gap-6 px-5 pb-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 px-5 pb-5 lg:grid-cols-2">
           {more.map(connectionCard)}
           <Card className="fade-up">
-            <CardHeader icon={<Bot size={20} />} title={<span className="flex items-center gap-2">Instinct (עוזר וואטסאפ) <ModeBadge state="unsupported" /></span>} subtitle="סנכרון CRM אוטומטי דרך Instinct אינו נתמך" />
+            <CardHeader icon={<Bot size={20} />} title={<span className="flex flex-wrap items-center gap-2">Instinct (עוזר וואטסאפ) <ModeBadge state="unsupported" /></span>} subtitle="סנכרון CRM אוטומטי דרך Instinct אינו נתמך" />
             <CardBody className="text-sm text-ink-700 space-y-2">
               <p>{INSTINCT_STATUS.reasonHe}</p>
               <p className="text-xs text-ink-500">נבדק ב-{INSTINCT_STATUS.checkedAt} מול: {INSTINCT_STATUS.sources.map((s) => <a key={s} href={s} target="_blank" rel="noreferrer" className="ltr text-forest-700 block">{s}</a>)}</p>
@@ -151,7 +154,7 @@ export default async function SettingsPage() {
         <CardBody><ReviewQueue conversations={review.map((r) => ({ id: r.id, title: r.title, provider: r.provider, counterpart: r.counterpartPhone ?? r.counterpartEmail, lastBody: r.messages[0]?.body ?? null, lastAt: r.messages[0]?.sentAt.toISOString() ?? null }))} candidates={candOpts} /></CardBody>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card id="notifications" className="fade-up">
           <CardHeader icon={<Bell size={20} />} title="התראות" action={<MarkReadButton />} />
           <CardBody>
@@ -159,8 +162,8 @@ export default async function SettingsPage() {
               <ul className="divide-y divide-ivory-200">
                 {notifications.map((n) => (
                   <li key={n.id} className="py-2 text-sm flex gap-2">
-                    <span className={`mt-2 h-2 w-2 shrink-0 rounded-full ${n.readAt ? "bg-ivory-300" : "bg-amber-500"}`} />
-                    <div className="min-w-0"><p className="font-medium">{n.title}</p>{n.body && <p className="text-xs text-ink-500">{linkReasonHe(n.body)}</p>}<p className="text-xs text-ink-300">{relativeHe(n.createdAt)}</p></div>
+                    <span className={`mt-2 h-2 w-2 shrink-0 rounded-full ${n.readAt || n.handled ? "bg-ivory-300" : "bg-amber-500"}`} />
+                    <div className="min-w-0"><p className="font-medium">{n.title}</p>{n.body && <p className="text-xs text-ink-500">{readableDates(linkReasonHe(n.body))}</p>}<p className="text-xs text-ink-300">{relativeHe(n.createdAt)}</p></div>
                     {n.href && <a href={n.href} className="mr-auto text-xs text-forest-700 self-center">פתיחה</a>}
                   </li>
                 ))}
@@ -172,12 +175,14 @@ export default async function SettingsPage() {
           <CardHeader icon={<Activity size={20} />} title="ריצות קליטה אחרונות" subtitle="כל ריצה נרשמת עם מונים, זמן ושגיאות" />
           <CardBody>
             {runs.length === 0 ? <p className="text-sm text-ink-500">עדיין לא בוצעו ריצות</p> : (
+              <div className="scroll-thin overflow-x-auto">
               <table className="w-full text-xs">
                 <thead className="text-ink-500"><tr><th className="text-right py-1 font-medium">זמן</th><th className="text-right font-medium">ספק</th><th className="text-right font-medium">מצב</th><th className="text-right font-medium">קלט</th><th className="text-right font-medium">נקלטו</th><th className="text-right font-medium">דולגו</th><th className="text-right font-medium">שגיאות</th><th className="text-right font-medium">משך</th></tr></thead>
                 <tbody className="divide-y divide-ivory-200">
                   {runs.map((r) => <tr key={r.id}><td className="py-1.5">{fmtDate(r.startedAt)}</td><td>{providerLabelHe(r.provider)}</td><td><Badge tone={r.mode === "live" ? "green" : "amber"}>{r.mode === "live" ? "חי" : "דמו"}</Badge></td><td className="ltr">{r.inputCount}</td><td className="ltr">{r.outputCount}</td><td className="ltr">{r.skippedCount}</td><td className="ltr">{parseJson<unknown[]>(r.failures, []).length}</td><td className="ltr">{r.latencyMs ?? "—"} ms</td></tr>)}
                 </tbody>
               </table>
+              </div>
             )}
           </CardBody>
         </Card>

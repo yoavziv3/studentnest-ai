@@ -5,12 +5,14 @@ import { prisma } from "@/lib/db";
 import { StatCard } from "@/components/layout/page-header";
 import { Card, CardHeader, CardBody, Badge, EmptyState } from "@/components/ui";
 import { STATUS_LABELS_HE, STATUS_TONES, TERMINAL_STATUSES, type CandidateStatus } from "@/lib/crm/status";
-import { fmtDate, fmtMoney, relativeHe } from "@/lib/utils";
+import { fmtDate, fmtMoney, readableDates, relativeHe } from "@/lib/utils";
+import { listNotifications } from "@/lib/crm/notifications";
 import { cn } from "@/lib/utils";
 import { aiMode } from "@/lib/ai/analyze";
 import { linkReasonHe, providerLabelHe } from "@/lib/ingestion/labels";
 import { groupOutreach } from "@/lib/listings/outreach-view";
 import { getPreferences } from "@/lib/listings/score";
+import { pullShared } from "@/lib/listings/shared";
 import { toLeadView } from "@/lib/listings/view";
 
 function greeting() {
@@ -23,16 +25,18 @@ function greeting() {
 
 export default async function OverviewPage() {
   const user = await requireUser();
-  const [candidates, openTasks, openTaskCount, pendingProposals, notifications, recentEvents, connections, lastRun, newLeadRows, prefs] = await Promise.all([
+  await pullShared(user.id); // listings of the shared bank this account does not have yet
+  const [candidates, openTasks, openTaskCount, pendingProposals, allNotifications, recentEvents, connections, lastRun, newLeadRows, outreachRows, prefs] = await Promise.all([
     prisma.candidate.findMany({ where: { userId: user.id, archivedAt: null }, include: { apartment: true, tasks: { where: { state: "open" } } }, orderBy: { updatedAt: "desc" } }),
     prisma.task.findMany({ where: { state: "open", candidate: { userId: user.id } }, include: { candidate: { include: { apartment: true } } }, orderBy: [{ dueAt: "asc" }], take: 6 }),
     prisma.task.count({ where: { state: "open", candidate: { userId: user.id } } }),
     prisma.proposal.count({ where: { state: "pending", candidate: { userId: user.id } } }),
-    prisma.notification.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 5 }),
+    listNotifications(user.id, 40),
     prisma.auditEvent.findMany({ where: { candidate: { userId: user.id } }, include: { candidate: { include: { apartment: true } } }, orderBy: { createdAt: "desc" }, take: 8 }),
     prisma.connection.findMany({ where: { userId: user.id } }),
     prisma.ingestionRun.findFirst({ where: { userId: user.id }, orderBy: { startedAt: "desc" } }),
     prisma.listingLead.findMany({ where: { userId: user.id, state: "new" }, orderBy: { createdAt: "desc" }, take: 300 }),
+    prisma.listingLead.findMany({ where: { userId: user.id, details: { contains: '"outreach"' } }, orderBy: { createdAt: "desc" }, take: 300 }),
     getPreferences(user.id),
   ]);
   // an agent report with nothing new leaves no run record, so the connections' own clocks count too
@@ -41,7 +45,10 @@ export default async function OverviewPage() {
   const newLeads = newLeadRows.map(toLeadView);
   const threshold = prefs?.alertThreshold ?? 80;
   const fitting = newLeads.filter((l) => (l.matchScore ?? -1) >= threshold).sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
-  const draftsWaiting = groupOutreach(newLeads).drafts.length;
+  // counted over the same rows as the assistant page: a draft for an apartment already tracked is still unsent
+  const draftsWaiting = groupOutreach(outreachRows.map(toLeadView)).drafts.length;
+  // an approval request that was already decided is no news; the settings page keeps the full list
+  const notifications = allNotifications.filter((n) => !n.handled).slice(0, 5);
   const liveConnections = connections.filter((c) => c.state === "connected" || (c.secretRef && !c.provider.startsWith("mock")));
   const active = candidates.filter((c) => !TERMINAL_STATUSES.includes(c.status as CandidateStatus));
   const upcomingViewings = candidates.filter((c) => c.viewingAt && c.viewingAt > new Date()).sort((a, b) => a.viewingAt!.getTime() - b.viewingAt!.getTime());
@@ -61,7 +68,7 @@ export default async function OverviewPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="דירות במעקב" value={active.length} hint={`מתוכן ${negotiating} בשלבי משא ומתן / חוזה`} icon={<Home size={22} />} />
         <StatCard label="הצעות AI לאישור" value={pendingProposals} hint={pendingProposals ? "ממתינות להחלטה שלך" : "אין הצעות פתוחות"} icon={<Zap size={22} />} tone="amber" />
         <StatCard label="משימות פתוחות" value={openTaskCount} hint="מעקב, אישורים ובדיקות" icon={<ClipboardList size={22} />} tone="blue" />
@@ -72,7 +79,7 @@ export default async function OverviewPage() {
         <CardHeader icon={<Search size={20} />} title="חדש מחיפוש הדירות" subtitle="מודעות שהגיעו ועוד לא החלטתם עליהן" action={<Link prefetch={false} href="/discover" className="text-sm font-medium text-forest-700 flex items-center gap-1">לחיפוש דירות <ArrowLeft size={14} /></Link>} />
         <CardBody>
           {newLeads.length === 0 ? <EmptyState title="אין מודעות חדשות" body="מודעה שתדביקו בחיפוש דירות, או שתגיע מתהליך האיתור, תופיע כאן" /> : (
-            <div className="grid gap-3 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
               <Link prefetch={false} href="/discover" className="rounded-xl border border-ivory-200 p-3 hover:bg-ivory-50 transition-colors">
                 <p className="text-sm text-ink-500">מודעות חדשות</p>
                 <p className="mt-0.5 text-2xl font-bold text-forest-800"><span className="ltr">{newLeads.length}</span></p>
@@ -102,7 +109,7 @@ export default async function OverviewPage() {
         </CardBody>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3 fade-up">
           <CardHeader icon={<Home size={20} />} title="הדירות הפעילות" subtitle="לפי עדכון אחרון" action={<Link prefetch={false} href="/apartments" className="text-sm font-medium text-forest-700 flex items-center gap-1">לכל הדירות <ArrowLeft size={14} /></Link>} />
           <CardBody className="space-y-3">
@@ -144,7 +151,7 @@ export default async function OverviewPage() {
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card className="fade-up">
           <CardHeader icon={<Bell size={20} />} title="עדכונים אחרונים" subtitle="התראות מהמערכת" />
           <CardBody>
@@ -155,7 +162,7 @@ export default async function OverviewPage() {
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-forest-50 text-forest-700"><MessageSquare size={16} /></span>
                     <div className="min-w-0">
                       <p className="text-sm font-medium">{n.title}</p>
-                      {n.body && <p className="text-xs text-ink-500 truncate">{linkReasonHe(n.body)}</p>}
+                      {n.body && <p className="text-xs text-ink-500 truncate">{readableDates(linkReasonHe(n.body))}</p>}
                       <p className="text-xs text-ink-300">{relativeHe(n.createdAt)}</p>
                     </div>
                     {n.href && <Link prefetch={false} href={n.href} className="mr-auto text-xs text-forest-700 self-center">פתיחה</Link>}
@@ -173,7 +180,7 @@ export default async function OverviewPage() {
                 <li key={e.id} className="py-2 flex items-start gap-3 text-sm">
                   <span className="w-20 shrink-0 text-xs text-ink-300 ltr text-right">{fmtDate(e.createdAt, "d.M HH:mm")}</span>
                   <Badge tone={e.actor === "ai" ? "violet" : e.actor === "system" ? "neutral" : "green"} className="shrink-0">{e.actor === "ai" ? "AI" : e.actor === "system" ? "מערכת" : "אני"}</Badge>
-                  <div className="min-w-0"><p className="truncate">{e.summary}</p><p className="text-xs text-ink-500">{e.candidate.apartment.address}</p></div>
+                  <div className="min-w-0"><p className="truncate">{readableDates(e.summary)}</p><p className="text-xs text-ink-500">{e.candidate.apartment.address}</p></div>
                 </li>
               ))}
             </ul>

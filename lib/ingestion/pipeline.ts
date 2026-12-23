@@ -4,7 +4,9 @@ import { weekdayConflict } from "@/lib/ingestion/weekday";
 import { analyzeMessage, canAnalyze, type AnalyzeResult } from "@/lib/ai/analyze";
 import { AnalysisOutputSchema, ExtractionSchema, type Extraction } from "@/lib/ai/schema";
 import { isForwardTransition, PRE_CONTACT_STATUSES, STATUS_LABELS_HE, TERMINAL_STATUSES, VIEWING_STATUSES, type CandidateStatus } from "@/lib/crm/status";
+import { candidateHref, PROPOSAL_NOTICE_HE } from "@/lib/crm/notifications";
 import { changeStatus, createTask, logAudit, notify, type ProposalPayload } from "@/lib/crm/service";
+import { readableDates } from "@/lib/utils";
 import { normalizeEmail, normalizePhone } from "@/lib/crm/phone";
 import { providerForConnection, type IMessageProvider, type ProviderMessage } from "@/lib/integrations";
 import { coerceExtraction } from "@/lib/integrations/push";
@@ -272,7 +274,7 @@ async function applyRules(a: {
   const propose = async (payload: ProposalPayload, reason: string) => {
     await prisma.proposal.create({ data: { candidateId: a.candidateId, analysisId: a.analysisId, kind: payload.kind, payload: JSON.stringify(payload), evidenceMessageId: a.messageId, reason } });
     await logAudit(a.candidateId, "ai", "proposal", `הצעת AI ממתינה לאישור: ${payload.summary_he}`, { reason, evidenceMessageId: a.messageId });
-    await notify(a.userId, "הצעת AI ממתינה לאישור", payload.summary_he, `/apartments/${a.candidateId}`);
+    await notify(a.userId, PROPOSAL_NOTICE_HE, payload.summary_he, candidateHref(a.candidateId));
     a.push("propose", `${payload.kind}: ${reason}`, a.externalId);
   };
 
@@ -320,7 +322,7 @@ async function applyRules(a: {
       }
       // The message names a weekday and the model's date falls on another one: never record it unasked.
       if (weekdayConflict(`${a.body}\n${f.evidence_quote ?? ""}`, iso)) {
-        await propose({ kind: "field", field: "viewing_time", current: a.viewingAt?.toISOString() ?? null, proposed: iso, summary_he: `מועד סיור ${f.value}: היום בשבוע שבהודעה אינו תואם לתאריך, כדאי לבדוק מול ההודעה` }, "היום בשבוע אינו תואם לתאריך");
+        await propose({ kind: "field", field: "viewing_time", current: a.viewingAt?.toISOString() ?? null, proposed: iso, summary_he: `מועד סיור ${readableDates(f.value)}: היום בשבוע שבהודעה אינו תואם לתאריך, כדאי לבדוק מול ההודעה` }, "היום בשבוע אינו תואם לתאריך");
         continue;
       }
       const same = a.viewingAt && Math.abs(a.viewingAt.getTime() - Date.parse(iso)) < 60_000;
@@ -329,10 +331,10 @@ async function applyRules(a: {
       const confirmed = x.detected_intent === "VIEWING_CONFIRMATION";
       if ((!conflict || confirmed) && x.confidence >= AUTO_APPLY_MIN_CONFIDENCE && (x.detected_intent === "VIEWING_PROPOSAL" || confirmed)) {
         await prisma.candidate.update({ where: { id: a.candidateId }, data: { viewingAt: new Date(iso), viewingConfirmed: confirmed } });
-        await logAudit(a.candidateId, "ai", "field_change", confirmed ? `מועד הסיור אושר${student ? "" : " על ידי בעל הדירה"}: ${f.value}` : `נרשם מועד סיור ${student ? "שהצעת" : "מוצע"} (טרם אושר): ${f.value}`, { field: "viewing_time", to: iso, confirmed, evidenceMessageId: a.messageId, evidence: f.evidence_quote });
+        await logAudit(a.candidateId, "ai", "field_change", confirmed ? `מועד הסיור אושר${student ? "" : " על ידי בעל הדירה"}: ${readableDates(f.value)}` : `נרשם מועד סיור ${student ? "שהצעת" : "מוצע"} (טרם אושר): ${readableDates(f.value)}`, { field: "viewing_time", to: iso, confirmed, evidenceMessageId: a.messageId, evidence: f.evidence_quote });
         a.push("auto-apply", `viewing_time=${iso} (${confirmed ? "confirmed" : "proposed"})`, a.externalId);
       } else {
-        await propose({ kind: "field", field: "viewing_time", current: a.viewingAt?.toISOString() ?? null, proposed: iso, summary_he: `עדכון מועד סיור ל-${f.value}` }, conflict ? "סותר מועד קיים" : "נדרש אישור");
+        await propose({ kind: "field", field: "viewing_time", current: a.viewingAt?.toISOString() ?? null, proposed: iso, summary_he: `עדכון מועד סיור ל-${readableDates(f.value)}` }, conflict ? "סותר מועד קיים" : "נדרש אישור");
       }
     } else if (f.field === "monthly_rent" && !student) {
       const n = Number(String(f.value).replace(/[^\d]/g, ""));

@@ -5,7 +5,7 @@ import { addNoteAction, addTaskAction, archiveCandidateAction, deleteCandidateAc
 import { BOARD_COLUMNS, STATUS_LABELS_HE, TERMINAL_STATUSES } from "@/lib/crm/status";
 import { Badge, Button, Input, Select, Textarea, EmptyState } from "@/components/ui";
 import { AddCandidateModal, type CandidateFormDefaults } from "./add-candidate-modal";
-import { cn, fmtDate } from "@/lib/utils";
+import { cn, fmtDate, readableDates } from "@/lib/utils";
 
 export function StatusControl({ candidateId, status }: { candidateId: string; status: string }) {
   const [pending, start] = useTransition();
@@ -63,9 +63,9 @@ export function TaskList({ candidateId, tasks }: { candidateId: string; tasks: T
         ))}
         {open.length === 0 && <li className="text-sm text-ink-500 py-1">אין משימות פתוחות</li>}
       </ul>
-      <form action={(fd) => start(async () => { await addTaskAction(candidateId, fd); })} className="flex gap-2">
-        <Input name="title" placeholder="משימה חדשה…" required className="flex-1" />
-        <Input name="dueAt" type="datetime-local" dir="ltr" className="w-48" />
+      <form action={(fd) => start(async () => { await addTaskAction(candidateId, fd); })} className="flex flex-wrap gap-2">
+        <Input name="title" placeholder="משימה חדשה…" required className="min-w-40 flex-1" />
+        <Input name="dueAt" type="datetime-local" dir="ltr" className="w-48 flex-1" />
         <Button size="md" type="submit" disabled={pending} aria-label="הוספה"><Plus size={16} /></Button>
       </form>
       {closed.length > 0 && (
@@ -93,7 +93,7 @@ export function ProposalList({ proposals }: { proposals: ProposalData[] }) {
         <li key={p.id} className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="font-medium flex items-center gap-2"><Sparkles size={15} className="text-amber-600" />{p.payload.summary_he}</p>
+              <p className="font-medium flex items-center gap-2"><Sparkles size={15} className="text-amber-600" />{readableDates(p.payload.summary_he)}</p>
               <p className="text-xs text-ink-500 mt-0.5">{p.reason}{p.confidence != null ? ` · ביטחון ${Math.round(p.confidence * 100)}%` : ""} · {fmtDate(p.createdAt)}</p>
             </div>
             <Badge tone="amber">{p.kind === "status" ? "סטטוס" : "שדה"}</Badge>

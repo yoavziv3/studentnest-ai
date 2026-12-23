@@ -288,11 +288,26 @@ model ListingLead {
   candidateId  String?
   matchScore   Int?     // 0–100, computed in code from the student's search preferences (null = no preferences yet)
   matchDetail  String?  // JSON: points per rule, so the score can be explained
+  sharedId     String?  // this account's copy of a SharedListing; null = pasted by the student (or their own source)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   @@unique([userId, dedupeKey])
   @@index([userId, state])
+  @@index([sharedId])
+}
+
+/// The shared bank: a listing that arrived from the discovery process (sheet or Make), kept once for all accounts.
+/// Each account gets its own ListingLead copy; score, draft, dismissal and tracking stay on the copy.
+model SharedListing {
+  id        String   @id @default(cuid())
+  dedupeKey String   @unique // same key as ListingLead.dedupeKey
+  origin    String   // sheet | make
+  listing   String   // JSON in the discovery process's own field names (ListingExtraction, without match_score)
+  lat       Float?
+  lng       Float?
+  geoStatus String?  // as on ListingLead
+  createdAt DateTime @default(now())
 }
 
 /// Process 1 (apartment discovery): what the student is looking for. The match score is computed in code

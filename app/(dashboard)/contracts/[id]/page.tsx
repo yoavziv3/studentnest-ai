@@ -92,7 +92,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </div>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[...LEVELS].reverse().map((l) => (
           <div key={l} className={cn("fade-up rounded-2xl border p-4", LEVEL_BOX[l])}>
             <p className="text-sm font-medium">רמת תשומת לב {LEVEL_HE[l]}</p>
@@ -106,7 +106,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <CardHeader icon={<Sparkles size={20} />} title="סיכום פרטי החוזה" subtitle="הפרטים המרכזיים כפי שהם כתובים בחוזה" />
         <CardBody className="space-y-4">
           {report.summary && <p className="rounded-2xl bg-forest-50 p-4 text-sm leading-relaxed text-ink-900">{report.summary}</p>}
-          <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
             {report.details.map((d) => (
               <div key={d.field} className="flex items-baseline justify-between gap-3 border-b border-ivory-300 pb-2">
                 <dt className="shrink-0 text-sm text-ink-500">{DETAIL_HE[d.field]}</dt>
@@ -184,7 +184,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </CardBody>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card className="fade-up">
           <CardHeader icon={<ListX size={20} />} title={<span className="flex items-center gap-2">מידע חסר <Badge tone={report.missing.length ? "amber" : "green"}>{report.missing.length}</Badge></span>} />
           <CardBody>
@@ -198,7 +198,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             {report.contradictions.map((c, i) => (
               <div key={i} className="space-y-2">
                 <p className="text-sm font-semibold text-ink-900">{TOPIC_HE[c.topic]}: <span className="font-normal text-ink-700">{c.explanation}</span></p>
-                <div className="grid gap-2 sm:grid-cols-2"><Citation label="סעיף ראשון" c={c.first} /><Citation label="סעיף שני" c={c.second} /></div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><Citation label="סעיף ראשון" c={c.first} /><Citation label="סעיף שני" c={c.second} /></div>
               </div>
             ))}
           </CardBody>

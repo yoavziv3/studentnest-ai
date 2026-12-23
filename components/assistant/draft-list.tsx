@@ -64,7 +64,7 @@ export function DraftList({ items }: { items: DraftItem[] }) {
   return (
     <div className="space-y-3">
       {error && <p className="rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      <ul className={items.length > 1 ? "grid gap-4 xl:grid-cols-2" : "grid gap-4"}>
+      <ul className={items.length > 1 ? "grid grid-cols-1 gap-4 xl:grid-cols-2" : "grid grid-cols-1 gap-4"}>
         {items.map(({ lead: l, phone }) => {
           const text = draftText(l.outreach);
           const whatsapp = whatsappLink(phone, text);

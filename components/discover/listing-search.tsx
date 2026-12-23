@@ -38,6 +38,7 @@ function ListingCard({ l, busy, selected, onAdd, onDismiss, onRestore }: { l: Le
   return (
     <article id={`lead-${l.id}`} className={cn("card fade-up scroll-mt-28 p-4", l.state === "dismissed" && "opacity-60", selected && "ring-2 ring-forest-400")}>
       <div className="flex flex-wrap items-center gap-2">
+        {l.shared && <Badge tone="neutral">מהמאגר המשותף</Badge>}
         {l.source && <Badge tone="neutral">{l.source}</Badge>}
         {l.state === "added" && <Badge tone="green"><Check size={12} /> במעקב</Badge>}
         {l.state === "dismissed" && <Badge tone="neutral">סומנה כלא רלוונטית</Badge>}

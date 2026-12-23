@@ -23,7 +23,7 @@ export function ListingTextIntake() {
   const [r, setR] = useState<Outcome | null>(null);
   return (
     <Card className="fade-up">
-      <CardHeader icon={<ClipboardPaste size={20} />} title="הוספת מודעה מטקסט" subtitle="מדביקים מודעה מקבוצת פייסבוק, מיד2 או וואטסאפ. ה-AI מחלץ רק מה שכתוב, והקוד מוחק כל נתון שלא מופיע בטקסט." />
+      <CardHeader icon={<ClipboardPaste size={20} />} title="הוספת מודעה מטקסט" subtitle="מדביקים מודעה מקבוצת פייסבוק, מיד2 או וואטסאפ. ה-AI מחלץ רק מה שכתוב, והקוד מוחק כל נתון שלא מופיע בטקסט. המודעה נשמרת רק בחשבון שלכם." />
       <CardBody className="space-y-3">
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={6000} placeholder="להשכרה ברח׳ … 3 חדרים, 2,400 ₪, כניסה מיידית, 050-…"
           className="w-full rounded-xl border border-ivory-300 bg-white px-3 py-2 text-sm text-ink-900 focus:border-forest-400 focus:outline-none" aria-label="טקסט המודעה" />

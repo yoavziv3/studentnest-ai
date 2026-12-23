@@ -40,7 +40,7 @@ export function AccountPanel({ email, passwordMin }: { email: string; passwordMi
 
   return (
     <div className="space-y-5">
-    <form onSubmit={(e) => { e.preventDefault(); submitEmail(e.currentTarget); }} className="grid gap-3 sm:grid-cols-3">
+    <form onSubmit={(e) => { e.preventDefault(); submitEmail(e.currentTarget); }} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <p className="text-sm text-ink-700 sm:col-span-3">מחוברים כ-<span className="ltr font-medium">{email}</span>. זו הכתובת שאיתה נכנסים לאתר.</p>
       <Field label="כתובת מייל חדשה"><Input name="email" type="email" dir="ltr" required maxLength={200} autoComplete="email" placeholder="you@example.com" /></Field>
       <Field label="הסיסמה, לאישור"><Input name="password" type="password" dir="ltr" required autoComplete="current-password" /></Field>
@@ -49,7 +49,7 @@ export function AccountPanel({ email, passwordMin }: { email: string; passwordMi
         {mailMsg && <p role="status" className={mailMsg.ok ? "text-sm text-forest-800" : "text-sm text-red-700"}>{mailMsg.text}</p>}
       </div>
     </form>
-    <form onSubmit={(e) => { e.preventDefault(); submit(e.currentTarget); }} className="grid gap-3 border-t border-ivory-300 pt-5 sm:grid-cols-3">
+    <form onSubmit={(e) => { e.preventDefault(); submit(e.currentTarget); }} className="grid grid-cols-1 gap-3 border-t border-ivory-300 pt-5 sm:grid-cols-3">
       <p className="text-sm text-ink-700 sm:col-span-3">החלפת הסיסמה מנתקת כל דפדפן אחר שמחובר לחשבון.</p>
       <Field label="סיסמה נוכחית"><Input name="current" type="password" dir="ltr" required autoComplete="current-password" /></Field>
       <Field label="סיסמה חדשה" hint={`לפחות ${passwordMin} תווים`}><Input name="next" type="password" dir="ltr" required minLength={passwordMin} autoComplete="new-password" /></Field>

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { keyRef } from "@/lib/integrations/agent-key";
+import { publishListing } from "@/lib/listings/shared";
 import { LISTING_TEXT_MAX, processListingText } from "@/lib/listings/process";
 
 /**
@@ -26,8 +27,9 @@ export async function POST(req: Request) {
   const r = await processListingText(conn.userId, { text: body.data.listing_text, source: body.data.source, sourceUrl: body.data.source_url }, { trigger: "webhook" });
   if (r.status === "error") return NextResponse.json({ error: "process", message: r.error, run_id: r.runId }, { status: 502 });
   if (r.status === "invalid") return NextResponse.json({ ok: false, status: "invalid", missing: r.missing, run_id: r.runId }, { status: 422 });
+  const { shared } = await publishListing(conn.userId, r.listing, "make"); // the site owner's key feeds every account
   return NextResponse.json({
-    ok: true, status: r.status, lead_id: r.leadId, run_id: r.runId,
+    ok: true, shared, status: r.status, lead_id: r.leadId, run_id: r.runId,
     match_score: r.status === "created" ? r.score : undefined,
     alert: r.status === "created" ? r.alert : undefined,
     dropped_fields: r.corrections.map((c) => c.field),

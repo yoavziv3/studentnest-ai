@@ -64,14 +64,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
 
       <ActiveBanner text="העלאת חוזה מפעילה ניתוח אמיתי ומפיקה דוח Word להורדה. הדוח ממתין לבדיקה שלכם ואינו ייעוץ משפטי. האתר אינו פונה לבעל הדירה: את השאלות אתם שולחים בעצמכם." />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="חוזים שנותחו" value={done.length} hint={done.length ? `האחרון ${fmtDate(done[0].createdAt, "d בMMM")}` : "עדיין לא נותח חוזה"} icon={<FileSearch size={22} />} tone="green" />
         <StatCard label="שורות ברמת תשומת לב גבוהה" value={highRows} hint="בכל החוזים שנותחו" icon={<AlertTriangle size={22} />} tone="amber" />
         <StatCard label="דירות שממתינות לניתוח" value={waiting.length} hint={'בשלב "התקבל חוזה", בלי ניתוח'} icon={<Clock size={22} />} tone="blue" />
         <StatCard label="הודעות המשך שממתינות לשליחה" value={pendingFollowups} hint="שאלות שאישרתם וטרם סומנו כנשלחו" icon={<Send size={22} />} tone="violet" />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <aside className="space-y-5 lg:col-span-4">
           <Card className="fade-up">
             <CardBody className="pt-5">
@@ -152,7 +152,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
       <Card className="fade-up">
         <CardHeader icon={<ListChecks size={20} />} title="איך נוצר הדוח" subtitle="שבע תחנות. רק באחת מהן מעורב מודל, וכל השאר הן כללים קבועים בקוד או החלטה שלכם." />
         <CardBody>
-          <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <ol className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             {STEPS.map((s, i) => (
               <li key={s.title} className="rounded-xl border border-ivory-300 bg-ivory-50 p-3">
                 <p className="flex items-center gap-2 text-sm font-semibold text-ink-900">
@@ -166,7 +166,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           </ol>
           <details className="mt-4 text-sm">
             <summary className="cursor-pointer font-semibold text-ink-900">{TOPICS.length} נושאי הבדיקה הקבועים</summary>
-            <ol className="mt-2 grid list-inside list-decimal gap-x-6 gap-y-1 text-ink-700 sm:grid-cols-2 lg:grid-cols-3">
+            <ol className="mt-2 grid grid-cols-1 list-inside list-decimal gap-x-6 gap-y-1 text-ink-700 sm:grid-cols-2 lg:grid-cols-3">
               {TOPICS.map((t) => <li key={t.key}>{t.he}</li>)}
             </ol>
           </details>

@@ -9,6 +9,8 @@ export interface LeadView {
   outreach?: LeadDetails["outreach"];
   state: "new" | "added" | "dismissed";
   candidateId: string | null;
+  /** From the shared bank (every account has it), as opposed to a listing this student pasted. */
+  shared: boolean;
   source: string | null;
   sourceUrl: string | null;
   address: string;
@@ -43,7 +45,7 @@ interface LeadRow {
   id: string; state: string; candidateId: string | null; source: string | null; sourceUrl: string | null; address: string; city: string | null;
   monthlyRent: number | null; roomCount: number | null; sqm: number | null; furnished: boolean | null; contactName: string | null;
   contactPhone: string | null; details: string | null; description: string | null; createdAt: Date; lat?: number | null; lng?: number | null; geoStatus?: string | null;
-  matchScore?: number | null; matchDetail?: string | null;
+  matchScore?: number | null; matchDetail?: string | null; sharedId?: string | null;
 }
 
 export function toLeadView(l: LeadRow): LeadView {
@@ -59,7 +61,7 @@ export function toLeadView(l: LeadRow): LeadView {
   ].filter((t): t is string => Boolean(t));
   return {
     outreach: d.outreach,
-    id: l.id, state: l.state === "added" || l.state === "dismissed" ? l.state : "new", candidateId: l.candidateId, source: l.source, sourceUrl: l.sourceUrl,
+    id: l.id, state: l.state === "added" || l.state === "dismissed" ? l.state : "new", candidateId: l.candidateId, shared: Boolean(l.sharedId), source: l.source, sourceUrl: l.sourceUrl,
     address: l.address, city: l.city, monthlyRent: l.monthlyRent, roomCount: l.roomCount, sqm: l.sqm, furnished: l.furnished,
     petsAllowed: d.pets_allowed ?? null, shelter: d.shelter_available ?? null, brokerageFee: d.brokerage_fee ?? null,
     distanceMinutes: d.distance_to_university_minutes ?? null,

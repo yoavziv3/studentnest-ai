@@ -106,7 +106,7 @@ export function CrmBoard({ initial }: { initial: CandidateCardData[] }) {
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
         {[{ l: "דירות במעקב", v: counts.total }, { l: "סיורים מתוכננים", v: counts.viewings }, { l: "משימות פתוחות", v: counts.tasks }, { l: "הצעות AI לאישור", v: counts.proposals }].map((s) => (
           <div key={s.l} className="card px-4 py-3 flex items-center justify-between"><span className="text-sm text-ink-500">{s.l}</span><span className="text-2xl font-bold text-forest-800 ltr">{s.v}</span></div>
         ))}

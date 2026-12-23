@@ -54,6 +54,23 @@ the database, not in this repository.
 
 Code: `lib/listings/sheet-sync.ts`; tests in `tests/sheet-sync.test.ts`.
 
+## The shared bank
+Listings from the discovery process belong to everyone: what arrives from the **site owner's** sheet, or with the
+site owner's «איתור דירות» key (both endpoints), is kept once in `SharedListing` and reaches every account. A
+listing pasted on «חיפוש דירות» stays in the account that pasted it.
+
+- **Personal copy:** each account gets its own `ListingLead` (with `sharedId`). Score, alert, draft, «לא רלוונטי»
+  and tracking are on the copy, so one student's choices never change what another sees.
+- **When it arrives:** a listing from Make is copied at once to the accounts that saved preferences (up to 10),
+  each with its own score, alert and draft. Every other account, and every sheet row, gets its copy when the home,
+  search or apartments page is opened (up to 40 per visit). A new account therefore starts with everything
+  collected so far, without alerts for old listings.
+- **Who can feed it:** only the first account opened on the site. A sheet or key of another account feeds that
+  account alone, so nobody can plant listings in other accounts.
+- **Position:** one map lookup serves all copies.
+
+Code: `lib/listings/shared.ts`; tests in `tests/shared-listings.test.ts`.
+
 ## Contract
 Request: `{ "listing": <object or JSON text> }` in the scenario's own `ApartmentExtraction` shape:
 `source, source_url, address, city, monthly_rent, rooms, size_sqm, floor, furnished, pets_allowed,

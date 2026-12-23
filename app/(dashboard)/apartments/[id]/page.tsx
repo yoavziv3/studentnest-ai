@@ -5,8 +5,8 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { Card, CardHeader, CardBody, Badge, EmptyState } from "@/components/ui";
 import { STATUS_LABELS_HE, STATUS_TONES, type CandidateStatus } from "@/lib/crm/status";
-import { INTENT_LABELS_HE, type Intent } from "@/lib/ai/schema";
-import { cn, fmtDate, fmtMoney } from "@/lib/utils";
+import { FACT_LABELS_HE, INTENT_LABELS_HE, type Intent } from "@/lib/ai/schema";
+import { cn, fmtDate, fmtMoney, readableDates } from "@/lib/utils";
 import { EditButtons, NoteForm, ProposalList, StatusControl, TaskList, ViewingForm, type ProposalData } from "@/components/crm/detail-panels";
 import { parseFollowup } from "@/lib/contracts/followup";
 import { LEVEL_HE } from "@/lib/contracts/topics";
@@ -41,7 +41,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
       <Link prefetch={false} href="/apartments" className="inline-flex items-center gap-1 text-sm text-ink-500 hover:text-forest-700"><ArrowRight size={14} /> חזרה ללוח הדירות</Link>
 
       <Card className="overflow-hidden fade-up">
-        <div className="grid md:grid-cols-[320px_1fr]">
+        <div className="grid grid-cols-1 md:grid-cols-[320px_minmax(0,1fr)]">
           {c.apartment.imageUrl ? <img src={c.apartment.imageUrl} alt="" className="h-56 md:h-full w-full object-cover bg-sage-200" /> : <div className="h-56 md:h-full w-full bg-sage-200" />}
           <div className="p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -52,7 +52,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
                 </div>
                 <p className="text-ink-500 mt-0.5">באר שבע{c.apartment.neighborhood ? ` · ${c.apartment.neighborhood}` : ""}{c.apartment.listingSource ? ` · מקור: ${c.apartment.listingSource}` : ""}</p>
               </div>
-              <div className="flex items-center gap-2"><StatusControl candidateId={c.id} status={c.status} /><EditButtons candidateId={c.id} defaults={{ ...c.apartment, landlordName: contact?.name, landlordPhone: contact?.phoneE164, landlordEmail: contact?.email, notes: c.notes }} /></div>
+              <div className="flex flex-wrap items-center gap-2"><StatusControl candidateId={c.id} status={c.status} /><EditButtons candidateId={c.id} defaults={{ ...c.apartment, landlordName: contact?.name, landlordPhone: contact?.phoneE164, landlordEmail: contact?.email, notes: c.notes }} /></div>
             </div>
             <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink-700">
               <span className="text-xl font-bold text-forest-800 ltr">{fmtMoney(c.apartment.monthlyRent)}<span className="text-xs font-normal text-ink-500"> /חודש</span></span>
@@ -61,7 +61,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
               <span className="flex items-center gap-1.5"><Sofa size={16} /> {c.apartment.furnished ? "מרוהטת" : "לא מרוהטת"}</span>
               {c.apartment.listingUrl && <a href={c.apartment.listingUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-forest-700"><Link2 size={16} /> למודעה</a>}
             </div>
-            {c.apartment.description && <p className="mt-3 text-sm text-ink-700">{c.apartment.description}</p>}
+            {c.apartment.description && <p className="mt-3 break-words text-sm text-ink-700">{c.apartment.description}</p>}
             <div className="mt-4 rounded-xl bg-ivory-100 p-3 text-sm">
               <p className="font-medium mb-1">איש קשר</p>
               {contact ? (
@@ -77,7 +77,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
         </div>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2 space-y-6">
           <Card className="fade-up">
             <CardHeader icon={<Sparkles size={20} />} title="הצעות AI לאישור" subtitle="שינויים שה-AI הציע ודורשים את אישורך. כל הצעה מגיעה עם ההודעה המקורית." />
@@ -94,14 +94,14 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
                     const out = a?.output ? (JSON.parse(a.output) as { summary_he: string; detected_intent: Intent; confidence: number; facts: { field: string; value: string; evidence_quote: string }[] }) : null;
                     return (
                       <li key={m.id} className={cn("flex", m.direction === "outbound" ? "justify-start" : "justify-end")}>
-                        <div className={cn("max-w-[85%] rounded-2xl px-4 py-3 text-sm", m.direction === "outbound" ? "bg-forest-800 text-white rounded-tl-sm" : "bg-ivory-100 rounded-tr-sm")}>
+                        <div className={cn("min-w-0 max-w-[85%] break-words rounded-2xl px-4 py-3 text-sm", m.direction === "outbound" ? "bg-forest-800 text-white rounded-tl-sm" : "bg-ivory-100 rounded-tr-sm")}>
                           <p className={cn("text-xs mb-1", m.direction === "outbound" ? "text-forest-200" : "text-ink-500")}>{m.senderLabel} · {fmtDate(m.sentAt)} · {m.provider.includes("gmail") ? "אימייל" : "וואטסאפ"}{m.provider.startsWith("mock") && " (דמו)"}</p>
-                          <p className="whitespace-pre-wrap">{m.body}</p>
+                          <p className="whitespace-pre-wrap break-words">{m.body}</p>
                           {out && (
                             <div className="mt-2.5 rounded-xl bg-white/90 text-ink-900 p-2.5 border border-forest-100">
                               <p className="text-xs font-semibold text-forest-800 flex items-center gap-1.5 flex-wrap"><Sparkles size={12} /> ניתוח {a.mode === "mock" ? "(MOCK — הקלטה)" : `AI (${a.modelVersion})`} <Badge tone="blue">{INTENT_LABELS_HE[out.detected_intent]}</Badge><span className="text-ink-500 font-normal">ביטחון {Math.round(out.confidence * 100)}%</span></p>
-                              <p className="text-sm mt-1">{out.summary_he}</p>
-                              {out.facts.length > 0 && <ul className="mt-1.5 text-xs text-ink-700 space-y-0.5">{out.facts.map((f, i) => <li key={i}><span className="font-medium">{f.field}:</span> {f.value} <span className="text-ink-300">— ״{f.evidence_quote}״</span></li>)}</ul>}
+                              <p className="text-sm mt-1">{readableDates(out.summary_he)}</p>
+                              {out.facts.length > 0 && <ul className="mt-1.5 text-xs text-ink-700 space-y-0.5">{out.facts.map((f, i) => <li key={i}><span className="font-medium">{FACT_LABELS_HE[f.field as keyof typeof FACT_LABELS_HE] ?? f.field}:</span> {readableDates(f.value)} <span className="text-ink-300">— ״{f.evidence_quote}״</span></li>)}</ul>}
                             </div>
                           )}
                         </div>
@@ -166,7 +166,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
                 {c.auditEvents.map((e) => (
                   <li key={e.id} className="pr-4 relative">
                     <span className={cn("absolute -right-[5px] top-1.5 h-2.5 w-2.5 rounded-full", e.actor === "ai" ? "bg-violet-500" : e.actor === "system" ? "bg-ink-300" : "bg-forest-600")} />
-                    <p className="text-sm">{e.summary}</p>
+                    <p className="text-sm break-words">{readableDates(e.summary)}</p>
                     <p className="text-xs text-ink-500">{e.actor === "ai" ? "AI" : e.actor === "system" ? "מערכת" : "אני"} · {fmtDate(e.createdAt)}</p>
                   </li>
                 ))}
@@ -175,7 +175,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
           </Card>
         </div>
       </div>
-      <p className="text-xs text-ink-500 flex items-center gap-1"><Home size={12} /> מזהה דירה: <span className="ltr">{c.apartmentId}</span> · מזהה מעקב: <span className="ltr">{c.id}</span></p>
+      <p className="text-xs text-ink-500 break-words"><Home size={12} className="ml-1 inline" />מזהה דירה: <span className="ltr break-all">{c.apartmentId}</span> · מזהה מעקב: <span className="ltr break-all">{c.id}</span></p>
     </div>
   );
 }

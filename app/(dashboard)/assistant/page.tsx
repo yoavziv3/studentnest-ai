@@ -55,7 +55,7 @@ export default async function Page() {
 
       <ActiveBanner text="לכל מודעה חדשה עם ציון התאמה 80 ומעלה מוכנה כאן טיוטת פנייה ראשונה. האתר אינו שולח הודעות: אתם שולחים בעצמכם. המשך השיחה עם בעל הדירה מנוהל בכרטיס הדירה, בעמוד ״הדירות שלי״." />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="טיוטות שממתינות לשליחה" value={drafts.length} hint={drafts.length ? "קוראים, עורכים ושולחים" : "אין טיוטה שממתינה"} icon={<MessageSquareText size={22} />} tone="green" />
         <StatCard label="סומנו כנשלחו" value={sent.length} hint="הדירות האלה כבר במעקב" icon={<CheckCheck size={22} />} tone="violet" />
         <StatCard label="נעצרו לבדיקה שלכם" value={held.length} hint="הקוד לא אישר טיוטה" icon={<ShieldAlert size={22} />} tone="amber" />
@@ -107,7 +107,7 @@ export default async function Page() {
       <Card className="fade-up">
         <CardHeader icon={<ListChecks size={20} />} title="איך נוצרת טיוטה" subtitle="שש תחנות. רק באחת מהן מעורב מודל, וכל השאר הן כללים קבועים בקוד או החלטה שלכם." />
         <CardBody>
-          <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <ol className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             {STEPS.map((s, i) => (
               <li key={s.title} className="rounded-xl border border-ivory-300 bg-ivory-50 p-3">
                 <p className="flex items-center gap-2 text-sm font-semibold text-ink-900">

@@ -65,6 +65,10 @@ export function leadDedupeKey(x: Pick<ListingExtraction, "source_url" | "address
 
 const positiveInt = (n: number | null | undefined) => (typeof n === "number" && n > 0 ? Math.round(n) : null);
 
+/** What a copy takes from the shared listing beyond its text: the position and when it was collected. */
+export interface SharedSource { id: string; lat: number | null; lng: number | null; geoStatus: string | null; createdAt: Date }
+export const geocodePointOf = (l: { lat: number | null; lng: number | null; geoStatus: string | null }) => ({ lat: l.lat, lng: l.lng, geoStatus: l.geoStatus });
+
 export type IntakeResult =
   | { ok: true; leadId: string; created: boolean; state: string; score?: number | null; alert?: AlertResult | null; outreach: Outreach | null }
   | { ok: false; issues: { path: string; message: string }[] };
@@ -73,8 +77,9 @@ export type IntakeResult =
  * Validate one delivered listing and store it as a lead. Re-delivery of the same listing changes nothing.
  * `outreach` runs process 2 (a draft message to the landlord). Its score is `listing.match_score` as delivered
  * (Make), unless `outreachScore` gives the score this site computed (process 1 run inside the site).
+ * `shared` marks the lead as this account's copy of a listing from the shared bank (lib/listings/shared.ts).
  */
-export async function intakeListing(userId: string, listing: unknown, opts: { geocode?: boolean; alert?: boolean; fetchImpl?: typeof fetch; outreach?: boolean; outreachScore?: "listing" | "site" } = {}): Promise<IntakeResult> {
+export async function intakeListing(userId: string, listing: unknown, opts: { shared?: SharedSource; geocode?: boolean; alert?: boolean; fetchImpl?: typeof fetch; outreach?: boolean; outreachScore?: "listing" | "site" } = {}): Promise<IntakeResult> {
   const parsed = ListingExtractionSchema.safeParse(coerceExtraction(listing));
   if (!parsed.success) return { ok: false, issues: parsed.error.issues.slice(0, 8).map((i) => ({ path: i.path.join("."), message: i.message })) };
   const x = parsed.data;
@@ -106,6 +111,7 @@ export async function intakeListing(userId: string, listing: unknown, opts: { ge
       contactPhone: normalizePhone(x.contact_phone) ?? x.contact_phone ?? null,
       details: JSON.stringify(details),
       description: x.description ?? null,
+      ...(opts.shared ? { sharedId: opts.shared.id, ...geocodePointOf(opts.shared), createdAt: opts.shared.createdAt } : {}),
     },
   });
   const match = await scoreLead(lead, await getPreferences(userId));
@@ -132,11 +138,16 @@ export async function intakeListing(userId: string, listing: unknown, opts: { ge
 
 /** Look up a lead's position once. "error" (service unreachable) is left for a later retry; "not_found" is final. */
 export async function geocodeLead(leadId: string): Promise<"ok" | "not_found" | "error" | "skipped"> {
-  const lead = await prisma.listingLead.findUnique({ where: { id: leadId }, select: { address: true, city: true, geoStatus: true } });
+  const lead = await prisma.listingLead.findUnique({ where: { id: leadId }, select: { address: true, city: true, geoStatus: true, sharedId: true } });
   if (!lead || lead.geoStatus === "ok" || lead.geoStatus === "not_found") return "skipped";
   if (process.env.GEOCODING === "off") return "skipped";
   const r = await geocodeAddress(lead.address, lead.city);
-  await prisma.listingLead.update({ where: { id: leadId }, data: r.status === "ok" ? { lat: r.point.lat, lng: r.point.lng, geoStatus: "ok" } : { geoStatus: r.status } });
+  const data = r.status === "ok" ? { lat: r.point.lat, lng: r.point.lng, geoStatus: "ok" } : { geoStatus: r.status };
+  await prisma.listingLead.update({ where: { id: leadId }, data });
+  if (lead.sharedId) { // one lookup serves the bank and every account's copy
+    await prisma.sharedListing.updateMany({ where: { id: lead.sharedId }, data });
+    await prisma.listingLead.updateMany({ where: { sharedId: lead.sharedId, OR: [{ geoStatus: null }, { geoStatus: "error" }] }, data });
+  }
   return r.status;
 }
 
