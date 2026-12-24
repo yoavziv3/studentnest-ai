@@ -30,6 +30,14 @@ export function fmtMoney(n: number | null | undefined): string {
   return `₪${n.toLocaleString("he-IL")}`;
 }
 
+/** Length of a run in words: 57801 -> "58 שניות". */
+export function durationHe(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s < 1) return "פחות משנייה";
+  if (s === 1) return "שנייה";
+  return `${s} שניות`;
+}
+
 /** Calendar day in Israel, as a day number, so two dates can be subtracted. */
 const dayNumber = (d: Date) => Math.round(Date.parse(`${fmtDate(d, "yyyy-MM-dd")}T00:00:00Z`) / 86_400_000);
 

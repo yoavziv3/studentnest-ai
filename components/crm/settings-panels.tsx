@@ -56,8 +56,8 @@ export function AllowlistEditor({ connectionId, items, candidates, discovered, c
               <p className="font-medium truncate">{a.label}</p>
               <p className="text-xs text-ink-500 ltr text-right truncate">{a.externalChatId}</p>
             </div>
-            <Select value={a.candidateId ?? ""} disabled={pending} onChange={(e) => start(() => { upsertAllowlistAction(connectionId, a.externalChatId, a.label, e.target.value || null); })} className="w-56 h-9 py-1">
-              <option value="">שיוך אוטומטי לפי טלפון/אימייל</option>
+            <Select aria-label={`הדירה של ${a.label}`} value={a.candidateId ?? ""} disabled={pending} onChange={(e) => start(() => { upsertAllowlistAction(connectionId, a.externalChatId, a.label, e.target.value || null); })} className="w-56 h-9 py-1">
+              <option value="">שיוך אוטומטי</option>
               {candidates.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </Select>
             <button disabled={pending} onClick={() => start(() => { removeAllowlistAction(a.id); })} className="text-ink-300 hover:text-red-600" aria-label="הסרה"><Trash2 size={15} /></button>
@@ -86,7 +86,7 @@ export function AllowlistEditor({ connectionId, items, candidates, discovered, c
         <form action={(fd) => start(async () => { await upsertAllowlistAction(connectionId, String(fd.get("chat")), String(fd.get("label")) || String(fd.get("chat")), String(fd.get("cand")) || null); setAdding(false); })} className="flex flex-wrap gap-2">
           <Input name="chat" dir="ltr" placeholder="מזהה שיחה / chat_ref / כתובת אימייל" required className="flex-1 min-w-48" />
           <Input name="label" placeholder="שם לתצוגה" className="w-44" />
-          <Select name="cand" className="w-52"><option value="">שיוך אוטומטי</option>{candidates.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select>
+          <Select aria-label="שיוך לדירה" name="cand" className="w-52"><option value="">שיוך אוטומטי</option>{candidates.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select>
           <Button size="md" type="submit" disabled={pending}>הוספה</Button>
         </form>
       )}
@@ -106,7 +106,7 @@ export function ReviewQueue({ conversations, candidates }: { conversations: { id
             <span className="font-medium">{c.title}</span>
             <span className="text-xs text-ink-500 ltr">{c.counterpart}</span>
             <Badge>{c.provider.includes("gmail") ? "אימייל" : "וואטסאפ"}</Badge>
-            <Select disabled={pending} defaultValue="" onChange={(e) => { if (e.target.value) start(() => { linkConversationAction(c.id, e.target.value); }); }} className="mr-auto w-60 h-9 py-1">
+            <Select aria-label="שיוך השיחה לדירה" disabled={pending} defaultValue="" onChange={(e) => { if (e.target.value) start(() => { linkConversationAction(c.id, e.target.value); }); }} className="mr-auto w-60 h-9 py-1">
               <option value="">שיוך לדירה…</option>
               {candidates.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
             </Select>

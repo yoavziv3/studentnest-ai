@@ -11,6 +11,8 @@ import { EditButtons, NoteForm, ProposalList, StatusControl, TaskList, ViewingFo
 import { parseFollowup } from "@/lib/contracts/followup";
 import { LEVEL_HE } from "@/lib/contracts/topics";
 import { STATE_HE, parseReport } from "@/lib/contracts/view";
+import { ApartmentImage } from "@/components/crm/apartment-image";
+import { historyLineHe } from "@/lib/ingestion/labels";
 
 export default async function CandidatePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -42,7 +44,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
 
       <Card className="overflow-hidden fade-up">
         <div className="grid grid-cols-1 md:grid-cols-[320px_minmax(0,1fr)]">
-          {c.apartment.imageUrl ? <img src={c.apartment.imageUrl} alt="" className="h-56 md:h-full w-full object-cover bg-sage-200" /> : <div className="h-56 md:h-full w-full bg-sage-200" />}
+          <ApartmentImage src={c.apartment.imageUrl} className={c.apartment.imageUrl ? "h-56 w-full md:h-full" : "h-32 w-full md:h-full"} iconSize={44} />
           <div className="p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -128,7 +130,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
                 const followup = parseFollowup(a.followup);
                 return (
                   <div key={a.id} className="rounded-xl border border-ivory-300 bg-white p-3">
-                    <Link prefetch={false} href={`/contracts/${a.id}`} className="block truncate text-sm font-semibold text-ink-900 hover:underline" dir="auto">{a.fileName}</Link>
+                    <Link prefetch={false} href={`/contracts/${a.id}`} className="block truncate text-right text-sm font-semibold text-ink-900 hover:underline" dir="auto">{a.fileName}</Link>
                     <p className="text-xs text-ink-500">{fmtDate(a.createdAt)}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       {report ? (
@@ -166,7 +168,7 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
                 {c.auditEvents.map((e) => (
                   <li key={e.id} className="pr-4 relative">
                     <span className={cn("absolute -right-[5px] top-1.5 h-2.5 w-2.5 rounded-full", e.actor === "ai" ? "bg-violet-500" : e.actor === "system" ? "bg-ink-300" : "bg-forest-600")} />
-                    <p className="text-sm break-words">{readableDates(e.summary)}</p>
+                    <p className="text-sm break-words">{readableDates(historyLineHe(e.summary))}</p>
                     <p className="text-xs text-ink-500">{e.actor === "ai" ? "AI" : e.actor === "system" ? "מערכת" : "אני"} · {fmtDate(e.createdAt)}</p>
                   </li>
                 ))}

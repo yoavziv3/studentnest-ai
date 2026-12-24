@@ -122,7 +122,7 @@ export function CrmBoard({ initial }: { initial: CandidateCardData[] }) {
           <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-300" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="חיפוש דירה, כתובת או הערה…" className="pr-9" />
         </div>
-        <Select value={filter} onChange={(e) => setFilter(e.target.value)} className="w-48">
+        <Select aria-label="סינון לפי סטטוס" value={filter} onChange={(e) => setFilter(e.target.value)} className="w-48">
           <option value="">כל הסטטוסים</option>
           {[...BOARD_COLUMNS, ...TERMINAL_STATUSES].map((s) => <option key={s} value={s}>{STATUS_LABELS_HE[s]}</option>)}
         </Select>
@@ -156,7 +156,7 @@ export function CrmBoard({ initial }: { initial: CandidateCardData[] }) {
                 <tr key={c.id} className="hover:bg-ivory-50">
                   <td className="px-4 py-2.5"><Link prefetch={false} href={`/apartments/${c.id}`} className="font-medium hover:text-forest-700">{c.address}</Link><div className="text-xs text-ink-500">{c.neighborhood} · {c.landlordName}</div></td>
                   <td className="px-4 py-2.5">
-                    <Select value={c.status} onChange={(e) => { const to = e.target.value; setItems((xs) => xs.map((x) => (x.id === c.id ? { ...x, status: to } : x))); startTransition(() => { setStatusAction(c.id, to); }); }} className="h-9 py-1 w-44">
+                    <Select aria-label={`סטטוס של ${c.address}`} value={c.status} onChange={(e) => { const to = e.target.value; setItems((xs) => xs.map((x) => (x.id === c.id ? { ...x, status: to } : x))); startTransition(() => { setStatusAction(c.id, to); }); }} className="h-9 py-1 w-44">
                       {[...BOARD_COLUMNS, ...TERMINAL_STATUSES].map((s) => <option key={s} value={s}>{STATUS_LABELS_HE[s]}</option>)}
                     </Select>
                   </td>

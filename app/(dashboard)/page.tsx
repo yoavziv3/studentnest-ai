@@ -14,6 +14,8 @@ import { groupOutreach } from "@/lib/listings/outreach-view";
 import { getPreferences } from "@/lib/listings/score";
 import { pullShared } from "@/lib/listings/shared";
 import { toLeadView } from "@/lib/listings/view";
+import { ApartmentImage } from "@/components/crm/apartment-image";
+import { historyLineHe } from "@/lib/ingestion/labels";
 
 function greeting() {
   const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hour12: false, timeZone: "Asia/Jerusalem" }).format(new Date()));
@@ -116,7 +118,7 @@ export default async function OverviewPage() {
             {active.length === 0 && <EmptyState title="עדיין אין דירות במעקב" body="הוסיפו דירה ראשונה כדי להתחיל" />}
             {active.slice(0, 5).map((c) => (
               <Link prefetch={false} key={c.id} href={`/apartments/${c.id}`} className="flex items-center gap-4 rounded-xl border border-ivory-200 p-3 hover:bg-ivory-50 transition-colors">
-                {c.apartment.imageUrl ? <img src={c.apartment.imageUrl} alt="" className="h-16 w-20 rounded-lg object-cover bg-sage-200" /> : <div className="h-16 w-20 rounded-lg bg-sage-200" />}
+                <ApartmentImage src={c.apartment.imageUrl} className="h-16 w-20 shrink-0 rounded-lg" />
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold truncate">{c.apartment.address}</p>
                   <p className="text-sm text-ink-500">{[c.apartment.neighborhood, c.apartment.roomCount != null ? `${c.apartment.roomCount} חדרים` : null, c.apartment.sqm != null ? `${c.apartment.sqm} מ״ר` : null].filter(Boolean).join(" · ")}</p>
@@ -180,7 +182,7 @@ export default async function OverviewPage() {
                 <li key={e.id} className="py-2 flex items-start gap-3 text-sm">
                   <span className="w-20 shrink-0 text-xs text-ink-300 ltr text-right">{fmtDate(e.createdAt, "d.M HH:mm")}</span>
                   <Badge tone={e.actor === "ai" ? "violet" : e.actor === "system" ? "neutral" : "green"} className="shrink-0">{e.actor === "ai" ? "AI" : e.actor === "system" ? "מערכת" : "אני"}</Badge>
-                  <div className="min-w-0"><p className="truncate">{readableDates(e.summary)}</p><p className="text-xs text-ink-500">{e.candidate.apartment.address}</p></div>
+                  <div className="min-w-0"><p className="truncate">{readableDates(historyLineHe(e.summary))}</p><p className="text-xs text-ink-500">{e.candidate.apartment.address}</p></div>
                 </li>
               ))}
             </ul>

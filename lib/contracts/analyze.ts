@@ -184,7 +184,7 @@ export async function analyzeContract(userId: string, file: { name: string; byte
 
   const saved = await save("done", { pageCount, partial: report.partial, report: JSON.stringify(report) });
   if (candidateId) {
-    await logAudit(candidateId, "ai", "contract", `נותח חוזה השכירות "${fileName}": ${report.counts.high} שורות ברמת תשומת לב ${LEVEL_HE.high}, ${report.counts.medium} ${LEVEL_HE.medium}, ${report.counts.low} ${LEVEL_HE.low}. הדוח ממתין לבדיקה שלכם.`, { analysisId: saved.id });
+    await logAudit(candidateId, "ai", "contract", `נותח חוזה השכירות "${fileName}"\u200f: ${report.counts.high} שורות ברמת תשומת לב ${LEVEL_HE.high}, ${report.counts.medium} ${LEVEL_HE.medium}, ${report.counts.low} ${LEVEL_HE.low}. הדוח ממתין לבדיקה שלכם.`, { analysisId: saved.id });
   }
   return saved;
 }

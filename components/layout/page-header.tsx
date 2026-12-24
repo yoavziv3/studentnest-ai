@@ -4,7 +4,7 @@ export function PageHeader({ title, subtitle, icon, actions }: { title: string; 
   return (
     <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
       <div className="flex items-center gap-4">
-        {icon && <span className="grid h-14 w-14 place-items-center rounded-2xl bg-forest-100 text-forest-700 shadow-soft">{icon}</span>}
+        {icon && <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-forest-100 text-forest-700 shadow-soft">{icon}</span>}
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-ink-900">{title}</h1>
           {subtitle && <p className="text-ink-500 mt-1">{subtitle}</p>}

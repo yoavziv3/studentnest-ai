@@ -1,12 +1,12 @@
-import { linkReasonHe } from "./labels";
+import { linkReasonHe, messageLogHe } from "./labels";
 import { prisma } from "@/lib/db";
 import { weekdayConflict } from "@/lib/ingestion/weekday";
 import { analyzeMessage, canAnalyze, type AnalyzeResult } from "@/lib/ai/analyze";
 import { AnalysisOutputSchema, ExtractionSchema, type Extraction } from "@/lib/ai/schema";
 import { isForwardTransition, PRE_CONTACT_STATUSES, STATUS_LABELS_HE, TERMINAL_STATUSES, VIEWING_STATUSES, type CandidateStatus } from "@/lib/crm/status";
 import { candidateHref, PROPOSAL_NOTICE_HE } from "@/lib/crm/notifications";
-import { changeStatus, createTask, logAudit, notify, type ProposalPayload } from "@/lib/crm/service";
-import { readableDates } from "@/lib/utils";
+import { closeOutdatedProposals, changeStatus, createTask, logAudit, notify, type ProposalPayload } from "@/lib/crm/service";
+import { fmtMoney, readableDates } from "@/lib/utils";
 import { normalizeEmail, normalizePhone } from "@/lib/crm/phone";
 import { providerForConnection, type IMessageProvider, type ProviderMessage } from "@/lib/integrations";
 import { coerceExtraction } from "@/lib/integrations/push";
@@ -151,7 +151,7 @@ export async function runIngestion(opts: {
       const stored = await prisma.message.create({
         data: { conversationId: convo.id, userId: opts.userId, provider: conn.provider, externalId: m.externalId, direction: m.direction, senderLabel: m.senderLabel, body: m.subject ? `${m.subject}\n\n${m.body}` : m.body, sentAt: new Date(m.sentAt), ingestionRunId: run?.id },
       });
-      if (convo.candidateId) await logAudit(convo.candidateId, "system", "message", `${m.direction === "inbound" ? "התקבלה" : "נשלחה"} הודעה (${source}) מ-${m.senderLabel}`, { messageId: stored.id, externalId: m.externalId });
+      if (convo.candidateId) await logAudit(convo.candidateId, "system", "message", messageLogHe(m.direction, source, m.senderLabel), { messageId: stored.id, externalId: m.externalId });
       const author: "student" | "landlord" = m.direction === "inbound" ? "landlord" : "student";
       if (author === "student" && convo.candidateId) {
         // Deterministic rule: the student wrote to the landlord → the candidate is at least CONTACTED.
@@ -299,6 +299,12 @@ async function applyRules(a: {
     }
   }
 
+  // A clear message that confirms the stage the card is already in settles older proposals to move it back.
+  if (to && to === a.currentStatus && x.confidence >= AUTO_APPLY_MIN_CONFIDENCE && x.detected_intent !== "VIEWING_CANCELLED") {
+    const closed = await closeOutdatedProposals(a.candidateId, { stageIsFresh: true });
+    if (closed) a.push("rules", `closed ${closed} outdated proposal(s)`, a.externalId);
+  }
+
   // Deterministic rule: a cancelled viewing must not leave the card showing a viewing. The model has no
   // "go back" status to propose, so the move back is proposed here, from the intent alone. It is a backward
   // move, so it waits for the student's approval like every other one; approving it also clears the old time.
@@ -332,6 +338,7 @@ async function applyRules(a: {
       if ((!conflict || confirmed) && x.confidence >= AUTO_APPLY_MIN_CONFIDENCE && (x.detected_intent === "VIEWING_PROPOSAL" || confirmed)) {
         await prisma.candidate.update({ where: { id: a.candidateId }, data: { viewingAt: new Date(iso), viewingConfirmed: confirmed } });
         await logAudit(a.candidateId, "ai", "field_change", confirmed ? `מועד הסיור אושר${student ? "" : " על ידי בעל הדירה"}: ${readableDates(f.value)}` : `נרשם מועד סיור ${student ? "שהצעת" : "מוצע"} (טרם אושר): ${readableDates(f.value)}`, { field: "viewing_time", to: iso, confirmed, evidenceMessageId: a.messageId, evidence: f.evidence_quote });
+        await closeOutdatedProposals(a.candidateId);
         a.push("auto-apply", `viewing_time=${iso} (${confirmed ? "confirmed" : "proposed"})`, a.externalId);
       } else {
         await propose({ kind: "field", field: "viewing_time", current: a.viewingAt?.toISOString() ?? null, proposed: iso, summary_he: `עדכון מועד סיור ל-${readableDates(f.value)}` }, conflict ? "סותר מועד קיים" : "נדרש אישור");
@@ -339,7 +346,7 @@ async function applyRules(a: {
     } else if (f.field === "monthly_rent" && !student) {
       const n = Number(String(f.value).replace(/[^\d]/g, ""));
       if (n && a.apartmentRent && n !== a.apartmentRent) {
-        await propose({ kind: "field", field: "monthly_rent", current: String(a.apartmentRent), proposed: String(n), summary_he: `שכר הדירה בהודעה (${n}) שונה מהרשום (${a.apartmentRent})` }, "סתירה עם נתון קיים");
+        await propose({ kind: "field", field: "monthly_rent", current: String(a.apartmentRent), proposed: String(n), summary_he: `שכר הדירה בהודעה (${fmtMoney(n)}) שונה מהרשום (${fmtMoney(a.apartmentRent)})` }, "סתירה עם נתון קיים");
       }
     }
   }

@@ -120,7 +120,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
                       <li key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-ivory-300 bg-white px-3 py-3">
                         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-red-50 text-red-600"><FileText size={18} /></span>
                         <Link prefetch={false} href={`/contracts/${r.id}`} className="min-w-0 flex-1 basis-56 hover:underline">
-                          <span className="block truncate text-sm font-semibold text-ink-900" dir="auto">{r.fileName}</span>
+                          <span className="block truncate text-right text-sm font-semibold text-ink-900" dir="auto">{r.fileName}</span>
                           <span className="block text-xs text-ink-500">{fmtDate(r.createdAt)}{r.candidate ? ` · ${r.candidate.apartment.address}` : ""}{r.pageCount ? ` · ${r.pageCount} עמודים` : ""}</span>
                         </Link>
                         <span className="flex flex-wrap items-center gap-1.5">

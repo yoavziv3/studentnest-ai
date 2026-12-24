@@ -200,7 +200,7 @@ model Proposal {
   kind          String   // status | field | task
   payload       String   // JSON
   evidenceMessageId String?
-  state         String   @default("pending") // pending | approved | rejected | auto_applied
+  state         String   @default("pending") // pending | approved | rejected | auto_applied | superseded
   reason        String?
   createdAt     DateTime @default(now())
   resolvedAt    DateTime?

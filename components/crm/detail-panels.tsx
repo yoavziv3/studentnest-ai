@@ -10,7 +10,7 @@ import { cn, fmtDate, readableDates } from "@/lib/utils";
 export function StatusControl({ candidateId, status }: { candidateId: string; status: string }) {
   const [pending, start] = useTransition();
   return (
-    <Select value={status} disabled={pending} onChange={(e) => start(() => { setStatusAction(candidateId, e.target.value); })} className="w-52">
+    <Select aria-label="סטטוס הדירה" value={status} disabled={pending} onChange={(e) => start(() => { setStatusAction(candidateId, e.target.value); })} className="w-52">
       {[...BOARD_COLUMNS, ...TERMINAL_STATUSES].map((s) => <option key={s} value={s}>{STATUS_LABELS_HE[s]}</option>)}
     </Select>
   );

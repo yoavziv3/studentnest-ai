@@ -2,22 +2,21 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BedDouble, Bell, Building2, Check, DoorOpen, ExternalLink, Footprints, Home, Loader2, MapPin, Phone, PhoneOff, Plus, RotateCcw, Ruler, Search, SlidersHorizontal, Users, X } from "lucide-react";
+import { AlertTriangle, BedDouble, Bell, Check, ExternalLink, Footprints, Home, Loader2, MapPin, Phone, PhoneOff, Plus, RotateCcw, Ruler, Search, SlidersHorizontal, X } from "lucide-react";
 import { addLeadAction, dismissLeadAction, geocodePendingAction, restoreLeadAction, savePreferencesAction } from "@/lib/actions";
 import { ListingMap } from "@/components/discover/listing-map";
 import { OutreachNote } from "@/components/crm/outreach-note";
 import { MobileFold } from "@/components/layout/mobile-fold";
-import { ComingSoon } from "@/components/layout/mode-badge";
 import { Badge, Button, Card, CardBody, CardHeader, Input, Select } from "@/components/ui";
 import { RangeSlider } from "@/components/ui/range-slider";
 import { DEFAULT_ALERT_THRESHOLD, MATCH_POINTS, type Preferences } from "@/lib/listings/match";
 import { DISTANCE_SCALE, EMPTY_FILTER, filterFromPreferences, filterLeads, preferencesFromFilter, RENT_SCALE, ROOMS_SCALE, THRESHOLD_SCALE, WALK_MINUTES_PER_KM, walkMinutes, type LeadFilter, type LeadView } from "@/lib/listings/view";
 import { cn, relativeHe } from "@/lib/utils";
 
-function FilterGroup({ title, children, soon, points }: { title: string; children: React.ReactNode; soon?: boolean; points?: number }) {
+function FilterGroup({ title, children, points }: { title: string; children: React.ReactNode; points?: number }) {
   return (
     <div>
-      <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink-900">{title}{soon && <ComingSoon />}{points != null && <span className="mr-auto rounded-full bg-forest-100 px-2 py-0.5 text-[11px] font-medium text-forest-800" title="הנקודות שהתנאי הזה נותן בציון ההתאמה"><span className="ltr">{points}</span> נק׳ בציון</span>}</p>
+      <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink-900">{title}{points != null && <span className="mr-auto rounded-full bg-forest-100 px-2 py-0.5 text-[11px] font-medium text-forest-800" title="הנקודות שהתנאי הזה נותן בציון ההתאמה"><span className="ltr">{points}</span> נק׳ בציון</span>}</p>
       {children}
     </div>
   );
@@ -188,14 +187,6 @@ export function ListingSearch({ leads, prefs, emailEnabled }: { leads: LeadView[
               <Check2 label="מקלט או ממ״ד" checked={f.shelter} onChange={(v) => set("shelter", v)} />
               <Check2 label="ללא תיווך" checked={f.noBrokerage} onChange={(v) => set("noBrokerage", v)} />
               <p className="mt-1 text-xs text-ink-500">מוצגות רק מודעות שהדבר נאמר בהן במפורש.</p>
-            </FilterGroup>
-
-            <FilterGroup title="סוג נכס" soon>
-              <div className="grid grid-cols-2 gap-2">
-                {[["דירה", <Home key="a" size={16} />], ["יחידת דיור", <Building2 key="b" size={16} />], ["סטודיו", <DoorOpen key="c" size={16} />], ["שותפים", <Users key="d" size={16} />]].map(([label, icon]) => (
-                  <button key={String(label)} type="button" disabled aria-disabled="true" className="flex h-11 cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-ivory-300 bg-ivory-50 text-sm font-medium text-ink-700 opacity-60">{icon}{label}</button>
-                ))}
-              </div>
             </FilterGroup>
 
             <FilterGroup title="התראה על דירה חדשה">

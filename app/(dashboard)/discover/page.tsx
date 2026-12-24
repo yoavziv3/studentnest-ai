@@ -21,7 +21,7 @@ export default async function Page() {
     <div className="space-y-6">
       <PageHeader title="חיפוש דירות" subtitle="המאגר המשותף של תהליך איתור הדירות, יחד עם מודעות שהדבקתם בעצמכם: סינון, רשימה ומפה במסך אחד." icon={<Search size={26} />} />
 
-      <ActiveBanner text="מודעה בטקסט חופשי (מודבקת כאן או נשלחת ב-webhook) עוברת חילוץ AI, בדיקה בקוד מול הטקסט, בדיקת שדות חובה וכפילויות, ציון התאמה לפי ההעדפות והתראה. סינון לפי סוג נכס עדיין אינו זמין." />
+      <ActiveBanner text="מודעה בטקסט חופשי (מודבקת כאן או נשלחת ב-webhook) עוברת חילוץ AI, בדיקה בקוד מול הטקסט, בדיקת שדות חובה וכפילויות, ציון התאמה לפי ההעדפות והתראה." />
 
       <MobileFold label="הוספת מודעה מטקסט" icon={<ClipboardPaste size={18} />}><ListingTextIntake /></MobileFold>
 

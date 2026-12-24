@@ -1,6 +1,6 @@
-import { readableDates } from "@/lib/utils";
+import { fmtMoney, readableDates } from "@/lib/utils";
 import { prisma } from "@/lib/db";
-import { isValidStatus, STATUS_LABELS_HE, type CandidateStatus, PRE_VIEWING_STATUSES } from "./status";
+import { isForwardTransition, isValidStatus, STATUS_LABELS_HE, type CandidateStatus, PRE_VIEWING_STATUSES } from "./status";
 
 export type Actor = "user" | "ai" | "system";
 
@@ -14,6 +14,34 @@ export async function notify(userId: string, title: string, body?: string, href?
   return prisma.notification.create({ data: { userId, title, body: body ?? null, href: href ?? null } });
 }
 
+/**
+ * Close the waiting AI proposals that the card has already moved past, so approving one can no longer undo newer
+ * news. A proposal is outdated when it asks for what the card already shows (same stage, viewing time or rent), or,
+ * when the current stage was just set or confirmed again, when it asks to go back to an earlier stage.
+ * Proposals that still need a decision (a rejection, a price gap, a different time) stay open.
+ */
+export async function closeOutdatedProposals(candidateId: string, opts: { stageIsFresh?: boolean; exceptId?: string } = {}) {
+  const cand = await prisma.candidate.findUnique({
+    where: { id: candidateId },
+    select: { status: true, viewingAt: true, apartment: { select: { monthlyRent: true } }, proposals: { where: { state: "pending" } } },
+  });
+  if (!cand) return 0;
+  const status = cand.status as CandidateStatus;
+  const outdated = cand.proposals.filter((p) => {
+    if (p.id === opts.exceptId) return false;
+    const x = JSON.parse(p.payload) as ProposalPayload;
+    if (x.kind === "status") return x.to === status || (Boolean(opts.stageIsFresh) && isValidStatus(x.to) && !isForwardTransition(status, x.to));
+    if (x.field === "viewing_time") return cand.viewingAt != null && Math.abs(cand.viewingAt.getTime() - Date.parse(x.proposed)) < 60_000;
+    if (x.field === "monthly_rent") return cand.apartment.monthlyRent != null && Number(x.proposed) === cand.apartment.monthlyRent;
+    return false;
+  });
+  for (const p of outdated) {
+    await prisma.proposal.update({ where: { id: p.id }, data: { state: "superseded", resolvedAt: new Date() } });
+    await logAudit(candidateId, "system", "proposal", `הצעת AI נסגרה כי כבר אינה רלוונטית: ${(JSON.parse(p.payload) as ProposalPayload).summary_he}`, { proposalId: p.id });
+  }
+  return outdated.length;
+}
+
 /** Manual or approved status change. Always logged. */
 export async function changeStatus(opts: {
   userId: string;
@@ -22,6 +50,8 @@ export async function changeStatus(opts: {
   actor: Actor;
   reason?: string;
   evidenceMessageId?: string | null;
+  /** The proposal being approved right now; it is marked approved by the caller, not closed as outdated. */
+  proposalId?: string;
 }) {
   if (!isValidStatus(opts.to)) throw new Error(`invalid status ${opts.to}`);
   const cand = await prisma.candidate.findFirst({ where: { id: opts.candidateId, userId: opts.userId } });
@@ -45,6 +75,7 @@ export async function changeStatus(opts: {
     clearedViewingAt: clearsViewing ? cand.viewingAt?.toISOString() : undefined,
     evidenceMessageId: opts.evidenceMessageId ?? null,
   });
+  await closeOutdatedProposals(cand.id, { stageIsFresh: true, exceptId: opts.proposalId });
   return updated;
 }
 
@@ -80,14 +111,15 @@ export async function resolveProposal(opts: { userId: string; proposalId: string
   const payload = JSON.parse(p.payload) as ProposalPayload;
   if (opts.approve) {
     if (payload.kind === "status") {
-      await changeStatus({ userId: opts.userId, candidateId: p.candidateId, to: payload.to, actor: "user", reason: `אישור הצעת AI: ${payload.summary_he}`, evidenceMessageId: p.evidenceMessageId });
+      await changeStatus({ userId: opts.userId, candidateId: p.candidateId, to: payload.to, actor: "user", reason: `אישור הצעת AI: ${payload.summary_he}`, evidenceMessageId: p.evidenceMessageId, proposalId: p.id });
     } else if (payload.field === "viewing_time") {
       await prisma.candidate.update({ where: { id: p.candidateId }, data: { viewingAt: new Date(payload.proposed) } });
       await logAudit(p.candidateId, "user", "field_change", `מועד הסיור עודכן ל-${readableDates(payload.proposed)} (אישור הצעת AI)`, { field: "viewing_time", from: payload.current, to: payload.proposed, evidenceMessageId: p.evidenceMessageId });
     } else if (payload.field === "monthly_rent") {
       await prisma.apartment.update({ where: { id: p.candidate.apartmentId }, data: { monthlyRent: Number(payload.proposed) } });
-      await logAudit(p.candidateId, "user", "field_change", `שכר הדירה עודכן ל-${payload.proposed} (אישור הצעת AI)`, { field: "monthly_rent", from: payload.current, to: payload.proposed, evidenceMessageId: p.evidenceMessageId });
+      await logAudit(p.candidateId, "user", "field_change", `שכר הדירה עודכן ל-${fmtMoney(Number(payload.proposed))} (אישור הצעת AI)`, { field: "monthly_rent", from: payload.current, to: payload.proposed, evidenceMessageId: p.evidenceMessageId });
     }
+    await closeOutdatedProposals(p.candidateId, { exceptId: p.id });
   } else {
     await logAudit(p.candidateId, "user", "proposal", `הצעת AI נדחתה: ${payload.summary_he}`, { proposalId: p.id });
   }

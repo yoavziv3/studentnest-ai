@@ -72,7 +72,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-forest-100 text-forest-700 shadow-soft"><FileText size={26} /></span>
             <div className="min-w-0">
               <p className="text-sm text-ink-500">דוח ניתוח חוזה שכירות</p>
-              <h1 className="break-words text-2xl font-bold tracking-tight text-ink-900" dir="auto">{report.fileName}</h1>
+              <h1 className="break-words text-right text-2xl font-bold tracking-tight text-ink-900" dir="auto">{report.fileName}</h1>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-500">
                 <span>נותח {fmtDate(report.analyzedAt)}</span>
                 <span><span className="ltr">{report.pageCount}</span> עמודים</span>

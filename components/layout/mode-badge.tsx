@@ -23,7 +23,3 @@ export function ModeBadge({ state }: { state: string }) {
       return <Badge tone="neutral"><Unplug size={12} /> מנותק</Badge>;
   }
 }
-
-export function ComingSoon({ className = "" }: { className?: string }) {
-  return <Badge tone="amber" className={className}>בקרוב</Badge>;
-}

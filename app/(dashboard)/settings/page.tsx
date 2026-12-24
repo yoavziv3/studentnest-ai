@@ -11,14 +11,14 @@ import { linkReasonHe, providerLabelHe } from "@/lib/ingestion/labels";
 import { INSTINCT_STATUS } from "@/lib/integrations/instinct";
 import { GmailProvider } from "@/lib/integrations/gmail";
 import { aiMode, aiModel } from "@/lib/ai/analyze";
-import { fmtDate, relativeHe, readableDates } from "@/lib/utils";
+import { durationHe, fmtDate, relativeHe, readableDates } from "@/lib/utils";
 import { listNotifications } from "@/lib/crm/notifications";
 import { siteOwnerId } from "@/lib/listings/shared";
 import { sheetViewUrl, type SheetRef, type SheetSyncStatus } from "@/lib/listings/sheet-sync";
 
 const PROVIDER_META: Record<string, { title: string; desc: string; icon: React.ReactNode }> = {
-  mock_whatsapp: { title: "וואטסאפ — דמו (קבצי דוגמה)", desc: "מדמה קליטת הודעות מקבצים ב-fixtures/whatsapp. אין חיבור לחשבון אמיתי.", icon: <FlaskConical size={20} /> },
-  mock_gmail: { title: "Gmail — דמו (קבצי דוגמה)", desc: "מדמה קליטת מיילים מקבצים ב-fixtures/gmail. אין חיבור לחשבון אמיתי.", icon: <FlaskConical size={20} /> },
+  mock_whatsapp: { title: "וואטסאפ — דמו (קבצי דוגמה)", desc: "מדמה קליטת הודעות מתוך שיחות לדוגמה. אין חיבור לחשבון אמיתי.", icon: <FlaskConical size={20} /> },
+  mock_gmail: { title: "Gmail — דמו (קבצי דוגמה)", desc: "מדמה קליטת מיילים מתוך מיילים לדוגמה. אין חיבור לחשבון אמיתי.", icon: <FlaskConical size={20} /> },
   make: { title: "מיילים דרך Make", desc: "תרחיש ב-Make מזהה מייל חדש מבעל דירה, מריץ שלב AI שמחלץ את הפרטים ושולח את התוצאה לאתר. האתר מאמת את התוצאה בסכימה ומפעיל את כללי העסק. נקלטות רק כתובות שאישרתם.", icon: <Mail size={20} /> },
   mac_whatsapp: { title: "וואטסאפ דרך סוכן במק", desc: "סוכן קטן על המק שלכם קורא את מסד הנתונים המקומי של WhatsApp Desktop (אפליקציה רשמית, קריאה בלבד) ושולח לכאן רק שיחות שאישרתם. שני הצדדים של השיחה, השלמה אוטומטית כשהמק נדלק, ללא מכשיר מקושר נוסף.", icon: <Laptop size={20} /> },
   circles: { title: "וואטסאפ דרך Circles", desc: "חיבור ישיר ל-API של Circles עם מפתח אישי. קריאה בלבד; נקראות רק שיחות שאישרתם.", icon: <MessageCircle size={20} /> },
@@ -112,7 +112,7 @@ export default async function SettingsPage() {
           <p>• <b>הסכמה לכל שיחה בנפרד:</b> המערכת קוראת רק שיחות/כתובות שסימנתם במפורש. מספר טלפון של בעל דירה אינו הרשאה לקרוא את השיחה איתו.</p>
           <p>• <b>קריאה בלבד:</b> בגרסה זו המערכת לעולם לא שולחת הודעות — גם אם הספק מאפשר זאת.</p>
           <p>• <b>סודות בצד השרת:</b> מפתחות API ואסימוני OAuth נשמרים מוצפנים בשרת ואינם נשלחים לדפדפן.</p>
-          <p>• <b>AI מציע, אתם מאשרים:</b> שינויים לא ודאיים או משמעותיים (אישור סיור, חוזה, דירה לא זמינה) ממתינים לאישורכם עם ההודעה המקורית.</p>
+          <p>• <b>מה מתעדכן לבד ומה מחכה לכם:</b> הדירה מתקדמת שלב לבד רק כשה-AI בטוח ב-75% ומעלה, והשינוי נרשם בהיסטוריה. דחייה של דירה, חזרה לשלב קודם, סתירה במחיר או במועד וביטחון נמוך ממתינים לאישורכם עם ההודעה המקורית.</p>
           <p>• <b>ניתוק ומחיקה:</b> אפשר לנתק כל חיבור ולמחוק את ההודעות שיובאו ממנו.</p>
           <p>• <b>מצב AI:</b> {aiMode() === "live" ? <Badge tone="green"><Sparkles size={11} /> חי — {aiModel()}</Badge> : <Badge tone="amber" className="whitespace-normal"><FlaskConical size={11} /> דמו: לא הוגדר מפתח למודל, והתשובות מגיעות מהקלטות קבועות</Badge>}</p>
         </CardBody>
@@ -179,7 +179,7 @@ export default async function SettingsPage() {
               <table className="w-full text-xs">
                 <thead className="text-ink-500"><tr><th className="text-right py-1 font-medium">זמן</th><th className="text-right font-medium">ספק</th><th className="text-right font-medium">מצב</th><th className="text-right font-medium">קלט</th><th className="text-right font-medium">נקלטו</th><th className="text-right font-medium">דולגו</th><th className="text-right font-medium">שגיאות</th><th className="text-right font-medium">משך</th></tr></thead>
                 <tbody className="divide-y divide-ivory-200">
-                  {runs.map((r) => <tr key={r.id}><td className="py-1.5">{fmtDate(r.startedAt)}</td><td>{providerLabelHe(r.provider)}</td><td><Badge tone={r.mode === "live" ? "green" : "amber"}>{r.mode === "live" ? "חי" : "דמו"}</Badge></td><td className="ltr">{r.inputCount}</td><td className="ltr">{r.outputCount}</td><td className="ltr">{r.skippedCount}</td><td className="ltr">{parseJson<unknown[]>(r.failures, []).length}</td><td className="ltr">{r.latencyMs ?? "—"} ms</td></tr>)}
+                  {runs.map((r) => <tr key={r.id}><td className="py-1.5">{fmtDate(r.startedAt)}</td><td>{providerLabelHe(r.provider)}</td><td><Badge tone={r.mode === "live" ? "green" : "amber"}>{r.mode === "live" ? "חי" : "דמו"}</Badge></td><td>{r.inputCount}</td><td>{r.outputCount}</td><td>{r.skippedCount}</td><td>{parseJson<unknown[]>(r.failures, []).length}</td><td>{r.latencyMs != null ? durationHe(r.latencyMs) : "—"}</td></tr>)}
                 </tbody>
               </table>
               </div>

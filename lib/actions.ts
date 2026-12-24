@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { changeStatus, createTask, deleteCandidate, logAudit, resolveProposal } from "@/lib/crm/service";
+import { closeOutdatedProposals, changeStatus, createTask, deleteCandidate, logAudit, resolveProposal } from "@/lib/crm/service";
 import { CandidateStatusSchema, initialStatus } from "@/lib/crm/status";
 import { normalizeEmail, normalizePhone } from "@/lib/crm/phone";
 import { runIngestion } from "@/lib/ingestion/pipeline";
@@ -62,6 +62,7 @@ export async function updateCandidateAction(candidateId: string, fd: FormData) {
   if (contact) await prisma.landlordContact.update({ where: { id: contact.id }, data: cdata });
   else await prisma.landlordContact.create({ data: { ...cdata, candidateId: cand.id } });
   await logAudit(cand.id, "user", "candidate", "פרטי הדירה עודכנו ידנית");
+  await closeOutdatedProposals(cand.id);
   // The real phone number arrived: the card leaves "before first contact" on its own.
   if (cand.status === "NEEDS_CONTACT" && cdata.phoneE164) await changeStatus({ userId: user.id, candidateId: cand.id, to: "SAVED", actor: "system", reason: "הוזן טלפון של בעל הדירה" });
   revalidatePath(`/apartments/${cand.id}`);
@@ -151,6 +152,7 @@ export async function setViewingAction(candidateId: string, fd: FormData) {
   const confirmed = fd.get("confirmed") === "on";
   await prisma.candidate.update({ where: { id: cand.id }, data: { viewingAt: at ? new Date(at) : null, viewingConfirmed: at ? confirmed : false } });
   await logAudit(cand.id, "user", "field_change", at ? `מועד סיור עודכן ידנית (${confirmed ? "מאושר" : "טרם אושר"})` : "מועד הסיור הוסר", { viewingAt: at || null, confirmed });
+  await closeOutdatedProposals(cand.id);
   revalidatePath(`/apartments/${cand.id}`);
   return { ok: true };
 }

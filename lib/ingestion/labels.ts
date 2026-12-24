@@ -1,5 +1,7 @@
 /** Hebrew wording for technical values that reach the screen. The stored values stay as they are. */
 
+import { fmtMoney } from "@/lib/utils";
+
 export const PROVIDER_LABEL_HE: Record<string, string> = {
   mock_whatsapp: "וואטסאפ (דמו)",
   mock_gmail: "Gmail (דמו)",
@@ -26,4 +28,17 @@ export function linkReasonHe(text: string): string {
     .replace(/no phone\/email on conversation/, "אין בשיחה מספר טלפון או כתובת מייל")
     .replace(/matched contact (\S+)/, "זוהה איש הקשר $1")
     .replace(/explicit allowlist mapping/, "שויך לפי בחירתכם");
+}
+
+/** History line for a stored message: "התקבלה הודעה בוואטסאפ מדנה לוי" / "נשלחה הודעה בוואטסאפ". */
+export function messageLogHe(direction: string, source: string, sender: string): string {
+  const where = source === "whatsapp" ? "בוואטסאפ" : "במייל";
+  return direction === "inbound" ? `התקבלה הודעה ${where} מאת ${sender}` : `נשלחה הודעה ${where}`;
+}
+
+/** The same wording for history lines written before it existed ("התקבלה הודעה (whatsapp) מ-דנה לוי"). */
+export function historyLineHe(text: string): string {
+  const old = text.match(/^(התקבלה|נשלחה) הודעה \((whatsapp|email)\) מ-(.+)$/);
+  if (old) return messageLogHe(old[1] === "התקבלה" ? "inbound" : "outbound", old[2], old[3]);
+  return text.replace(/^(שכר הדירה עודכן ל-)(\d+)/, (_, head: string, n: string) => `${head}${fmtMoney(Number(n))}`);
 }

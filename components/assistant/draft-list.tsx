@@ -74,7 +74,7 @@ export function DraftList({ items }: { items: DraftItem[] }) {
           return (
           <li key={l.id} className="flex flex-col rounded-2xl border border-ivory-300 bg-white p-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="green">התאמה <span className="ltr">{l.outreach.score ?? l.matchScore ?? "?"}</span>/100</Badge>
+              <Badge tone="green">התאמה <span className="ltr">{l.outreach.score ?? l.matchScore ?? "?"}/100</span></Badge>
               {sent ? <Badge tone="blue"><CheckCheck size={12} /> נשלחה</Badge> : l.state === "added" ? <Badge tone="blue"><Check size={12} /> במעקב</Badge> : <Badge tone="amber">ממתינה לשליחה</Badge>}
               <span className="mr-auto text-[11px] text-ink-500">{sent ? `סומנה כנשלחה ${relativeHe(l.outreach.sentAt!)}` : `הוכנה ${relativeHe(l.outreach.at)}`}</span>
             </div>

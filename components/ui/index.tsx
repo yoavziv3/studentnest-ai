@@ -76,7 +76,7 @@ export function Textarea({ className, ...props }: React.TextareaHTMLAttributes<H
 }
 export function Select({ className, children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cn(field, "appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%2212%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%2367736d%22 stroke-width=%222%22><path d=%22m6 9 6 6 6-6%22/></svg>')] bg-no-repeat bg-[left_0.9rem_center] pl-8", className)} {...props}>
+    <select className={cn(field, "select-arrow appearance-none pl-9", className)} {...props}>
       {children}
     </select>
   );
